@@ -11,3 +11,11 @@ export function monthName(month: string, short = false) {
   })
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+export function axis(cents: number) {
+  return (cents / 100).toLocaleString("it-IT", { maximumFractionDigits: 0 }) + " €"
+}
+
+export function through(month: string, day: number) {
+  return `/movimenti?from=${month}-01&to=${month}-${String(day).padStart(2, "0")}&kind=withdrawal`
+}
