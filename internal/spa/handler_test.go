@@ -39,3 +39,11 @@ func TestHandlerCacheAndFallbackBoundaries(t *testing.T) {
 		})
 	}
 }
+
+func TestDashboardRoutes(t *testing.T) {
+	for path, want := range map[string]bool{"/": true, "/spese": true, "/patrimonio/": true, "/movimenti": true, "/categorie": false, "/conti": false, "/analisi": false, "/ricorrenti": false, "/impostazioni": false} {
+		if applicationRoute(path) != want {
+			t.Errorf("%s: want %t", path, want)
+		}
+	}
+}

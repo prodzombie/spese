@@ -71,7 +71,7 @@ func (h *Handler) serveAsset(w http.ResponseWriter, r *http.Request) {
 
 func applicationRoute(value string) bool {
 	switch strings.TrimSuffix(value, "/") {
-	case "", "/movimenti", "/analisi", "/ricorrenti", "/conti", "/categorie", "/impostazioni":
+	case "", "/movimenti", "/spese", "/patrimonio":
 		return true
 	default:
 		return false
