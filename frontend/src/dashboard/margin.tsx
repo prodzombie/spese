@@ -37,7 +37,7 @@ export function Margin({ forecast, savings, asOf, today }: Props) {
         <p>Spese residue stimate <b>{formatCents(estimate.remainingCents)}</b></p>
         <Sheet>
           <SheetTrigger className="explain"><CircleHelp size={15} /> Come si calcola</SheetTrigger>
-          <SheetContent className="overflow-y-auto">
+          <SheetContent side="bottom" className="mobile-sheet">
             <SheetHeader>
               <SheetTitle>Stima di fine mese</SheetTitle>
               <SheetDescription>Dal risparmio di oggi sottraiamo le spese previste da domani. Contiamo solo le entrate già ricevute.</SheetDescription>

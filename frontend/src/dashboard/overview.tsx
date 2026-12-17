@@ -37,7 +37,7 @@ function CashFlow({ flow }: { flow: Flow }) {
       {rate === null ? <p className="muted">Nessuna entrata registrata nel mese.</p> : (
         <div className="savings-rate">
           <div className="flex items-center justify-between"><span>Tasso di risparmio</span><strong>{rate.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%</strong></div>
-          <div className="track"><span style={{ width: Math.min(100, Math.max(0, rate)) + "%" }} /></div>
+          <div className="track"><span style={{ width: String(Math.min(100, Math.max(0, rate))) + "%" }} /></div>
         </div>
       )}
     </section>

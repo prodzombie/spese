@@ -36,7 +36,7 @@ function History({ category, flows }: { category: Category; flows: Flow[] }) {
           return (
             <Link to={categoryLink(key, category.id)} key={key}>
               <span>{monthName(key)}</span>
-              <span className="track"><span style={{ width: (v ?? 0) * 100 / max + "%" }} /></span>
+              <span className="track"><span style={{ width: String((v ?? 0) * 100 / max) + "%" }} /></span>
               <strong>{v === null ? "—" : formatCents(v)}</strong>
             </Link>
           )
@@ -85,7 +85,7 @@ export function Spending({ data }: { data: SpendingData }) {
               <Link to={categoryLink(month, c.id)}>
                 <CategoryIcon name={c.name} />
                 <span>{c.name}</span>
-                <span className="track"><span style={{ width: c.cents * 100 / (expenseCents || 1) + "%" }} /></span>
+                <span className="track"><span style={{ width: String(c.cents * 100 / (expenseCents || 1)) + "%" }} /></span>
                 <strong>{formatCents(c.cents)}</strong>
                 {canCompare && <Delta value={change(c)} />}
               </Link>
