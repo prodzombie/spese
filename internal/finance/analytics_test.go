@@ -99,3 +99,31 @@ func TestDailySpending(t *testing.T) {
 		t.Errorf("February: %+v", curve)
 	}
 }
+
+func TestCategoryComparison(t *testing.T) {
+	months := sampleMonths()
+	months[3].Rows = []Transaction{
+		spent("2026-12-10", 150000, "a"), spent("2026-12-17", 1000, "a"),
+		spent("2026-12-11", 5000, ""), entry("deposit", 240000), entry("transfer", 1000),
+	}
+	months[2].Rows = append(months[2].Rows, spent("2026-11-02", 20000, "c"))
+	months[0].Rows = append(months[0].Rows, spent("2026-09-10", 30000, "c"))
+	got := Categories(months, map[string]string{"a": "Casa", "b": "Bus", "c": "Cinema"})
+	if len(got) != 4 || got[0].ID != "a" || got[0].Name != "Casa" || got[0].Count != 2 || got[0].Cents != 151000 || *got[0].TypicalCents != 110000 || len(got[0].History) != 4 || *got[0].History[1] != 1000000 || got[1].Name != "Senza categoria" || got[1].Cents != 5000 {
+		t.Fatalf("categories: %+v", got)
+	}
+	var total int64
+	for _, c := range got {
+		total += c.Cents
+		if c.ID == "c" && (c.Cents != 0 || *c.TypicalCents != 20000) {
+			t.Errorf("dropped spending: %+v", c)
+		}
+	}
+	if total != months[3].Flow().ExpenseCents {
+		t.Fatalf("total: %d", total)
+	}
+	months[0].Rows = nil
+	if c := Categories(months, nil)[0]; c.TypicalCents != nil || c.History[0] != nil || c.Name == "" {
+		t.Errorf("missing history: %+v", c)
+	}
+}
