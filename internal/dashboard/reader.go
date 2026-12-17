@@ -83,7 +83,12 @@ func (r *Reader) month(ctx context.Context, first, through time.Time, balances, 
 	if err != nil {
 		return m, time.Time{}, false, err
 	}
-	m.Rows = tx.value
+	cutoff := through.Format(time.DateOnly)
+	for _, row := range tx.value {
+		if row.Date <= cutoff {
+			m.Rows = append(m.Rows, row)
+		}
+	}
 	if !balances {
 		return m, tx.at, tx.stale, nil
 	}

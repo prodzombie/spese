@@ -63,3 +63,22 @@ func TestOverlappingRanges(t *testing.T) {
 	read(3, true, true)
 	check(8, 7, 2)
 }
+
+type scheduledSource struct{ stubSource }
+
+func (s *scheduledSource) Transactions(_ context.Context, m time.Time) ([]finance.Transaction, error) {
+	s.transactions.Add(1)
+	return []finance.Transaction{{Date: m.AddDate(0, 0, 20).Format(time.DateOnly)}, {Date: m.Format(time.DateOnly)}}, nil
+}
+
+func TestThroughDate(t *testing.T) {
+	start := time.Date(2026, 1, 16, 12, 30, 0, 0, time.UTC)
+	s := new(scheduledSource)
+	reader := New(s, fakeclock.New(start))
+	for _, tc := range []struct{ day, count int }{{15, 1}, {5, 1}, {21, 2}} {
+		d, err := reader.read(t.Context(), time.Date(2026, 1, tc.day, 0, 0, 0, 0, time.UTC), 1, false, false)
+		if err != nil || len(d.months[0].Rows) != tc.count || s.transactions.Load() != 1 {
+			t.Fatalf("day %d: %+v, %v", tc.day, d, err)
+		}
+	}
+}
