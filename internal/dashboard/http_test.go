@@ -131,3 +131,29 @@ func TestWealth(t *testing.T) {
 		}
 	}
 }
+
+func TestTransactions(t *testing.T) {
+	h := testAPI(t, new(sampleSource))
+	var result struct {
+		Data struct {
+			Rows                            []finance.Transaction
+			Categories, Accounts, Merchants map[string]string
+			Total, Page, Pages              int
+			Flow                            finance.Flow
+		}
+	}
+	fetch(t, h, "transactions?from=2025-01-01&to=2025-12-31&page=2", &result)
+	d := result.Data
+	if len(d.Rows) != 6 || d.Total != 36 || d.Page != 2 || d.Pages != 2 || d.Flow.ExpenseCents != 56400 || d.Categories["12"] != "Casa" || d.Accounts["a"] != "Banca" || d.Merchants["b"] != "Bar" {
+		t.Fatalf("page: %+v", d)
+	}
+	fetch(t, h, "transactions?from=2025-11-02&to=2026-01-10&kind=withdrawal&account=a&category=12&q=car&merchant=b", &result)
+	d = result.Data
+	if len(d.Rows) != 2 || d.Rows[0].Date != "2026-01-01" || d.Rows[1].Date != "2025-12-01" || d.Flow.ExpenseCents != 5400 || d.Flow.IncomeCents != 0 || d.Total != 2 {
+		t.Fatalf("selection: %+v", d)
+	}
+	fetch(t, h, "transactions?month=2026-01&journal=1", &result)
+	if len(result.Data.Rows) != 1 || result.Data.Rows[0].Kind != "deposit" {
+		t.Errorf("single journal: %+v", result.Data)
+	}
+}

@@ -93,6 +93,14 @@ func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 		switch req.PathValue("view") {
 		case "overview":
 			months, balances, render = 4, true, dataset.overview
+		case "transactions":
+			var ok bool
+			end, months, ok = transactionRange(q, end)
+			if !ok {
+				http.Error(w, "Intervallo non valido", 400)
+				return
+			}
+			render = func(d dataset) any { return d.transactions(q) }
 		case "wealth":
 			months, balances, render = 13, true, dataset.wealth
 			switch q.Get("months") {

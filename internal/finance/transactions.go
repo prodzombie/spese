@@ -7,11 +7,14 @@ import (
 )
 
 type Filter struct {
-	From, To, Kind, Query, Category, Account, Merchant string
+	From, To, Kind, Query, Category, Account, Merchant, Journal string
 }
 
 func (f Filter) matches(t Transaction) bool {
 	if t.Currency != "EUR" || (t.Kind != "withdrawal" && t.Kind != "deposit" && t.Kind != "transfer") {
+		return false
+	}
+	if f.Journal != "" && t.ID != f.Journal {
 		return false
 	}
 	if t.Date < f.From || (f.To != "" && t.Date > f.To) {
