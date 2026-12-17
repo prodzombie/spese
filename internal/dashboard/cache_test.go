@@ -106,3 +106,42 @@ func TestManualRefresh(t *testing.T) {
 	read(2, false)
 	read(2, false)
 }
+
+func TestSlowRead(t *testing.T) {
+	clock := fakeclock.New(time.Now())
+	c := newCache[int](clock)
+	ctx := t.Context()
+	const key = "x"
+	if _, err := c.read(ctx, key, current, func(context.Context) (int, error) { return 1, nil }); err != nil {
+		t.Fatal(err)
+	}
+	clock.Advance(6 * time.Minute)
+	pending := make(chan struct{})
+	result := make(chan snapshot[int], 1)
+	go func() {
+		v, _ := c.read(ctx, key, current, func(context.Context) (int, error) { <-pending; return 2, nil })
+		result <- v
+	}()
+	clock.WaitForTimers(2)
+	clock.Advance(2 * time.Second)
+	select {
+	case v := <-result:
+		if v.value != 1 || !v.stale {
+			t.Errorf("want stale, got %+v", v)
+		}
+	case <-time.After(time.Second):
+		t.Error("did not return fallback")
+	}
+	close(pending)
+	deadline := time.Now().Add(time.Second)
+	for {
+		v, _, _ := c.entries.Get(ctx, key)
+		if v.value == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("background result not stored")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

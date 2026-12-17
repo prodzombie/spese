@@ -36,7 +36,7 @@ func (c *cache[T]) read(ctx context.Context, key string, p policy, load func(con
 	s, err := c.entries.GetOrLoad(ctx, key, func(ctx context.Context) (snapshot[T], error) {
 		v, err := load(ctx)
 		return snapshot[T]{value: v, at: c.now(), invalidated: new(atomic.Bool)}, err
-	}, shored.WithTTL(p.ttl), shored.WithStaleIfError(p.maxAge, 30*time.Second))
+	}, shored.WithTTL(p.ttl), shored.WithFallbackAfter(1500*time.Millisecond), shored.WithStaleIfError(p.maxAge, 30*time.Second))
 	s.stale = err == nil && (s.invalidated.Load() || c.now().Sub(s.at) > p.ttl)
 	return s, err
 }
