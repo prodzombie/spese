@@ -1,34 +1,28 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Structure
 
-Spese is a Go single-binary React application backed by a canonical SQLite ledger. The entry point is `cmd/spese/main.go`; the versioned JSON API is in `internal/api`, ledger behavior is in `internal/features/ledger`, and the SPA source is in `frontend/`. The Vite build is embedded from `web/dist`. Google Sheets is only a derived mirror through the SQLite outbox, RabbitMQ, and `spese-worker`. Operational scripts are in `scripts/`, and architectural decisions are recorded in `docs/adr/`.
+Spese serves a mobile-first React dashboard from one Go binary. Firefly III owns the financial data. The entry point is `cmd/spese/main.go`. Use `internal/firefly` for read-only HTTP access, `internal/finance` for calculations, `internal/dashboard` for Shored snapshots and the versioned API, and `internal/spa` for embedded assets. UI code lives in `frontend/src/dashboard`. Older decisions in `docs/adr` describe previous versions.
 
-## Build, Test, and Development Commands
+## Development
 
-- `nix develop` or `make dev`: enter the recommended development shell.
-- `make run`: run the app locally with `go run ./cmd/spese`.
-- `make frontend-install`: install the pinned npm dependency graph.
-- `make build`: build the SPA, runtime, worker, and migration tool.
-- `make test`: run Go race tests plus frontend typecheck and unit/component tests.
-- `make test-e2e`: run Playwright against the embedded SPA and API.
-- `make vet`: run `go vet ./...`.
-- `make lint`: run `go vet`, then `golangci-lint run` when installed.
-- `make nix-build`: build through Nix, producing `result/bin/spese`.
-- `scripts/smoke.sh`: smoke-test a running local app via `/healthz` and a form post.
+- Use `nix develop` or `make dev` for the development shell.
+- Run `make run-demo` with synthetic data or `make run` with Firefly settings.
+- Install pinned frontend dependencies with `make frontend-install`. Use Node 24.
+- Run `make build` to update tracked `web/dist` assets and build the binary. Use `make linux` for Docker and `make nix-build` for Nix.
+- Run `make test` before a PR for Go race tests, TypeScript checks and Vitest. Run `make lint` for vet and frontend linting.
+- Run `make test-e2e` with Chromium and WebKit for UI or API changes. Use `scripts/smoke.sh` against a running instance.
 
-## Coding Style & Naming Conventions
+## Code and tests
 
-Use `gofmt -s` for Go and TypeScript strict mode for the SPA. Keep packages small and domain-oriented. Preserve ledger transaction boundaries and use stable IDs rather than names as foreign keys. Sheet writes are complete derived exports and must never become a read dependency. Add comments only for non-obvious intent, invariants, or external constraints.
+Use `gofmt -s` and strict TypeScript. Keep packages small and domain-oriented. Preserve stable Firefly IDs and signed integer cents. Add comments for non-obvious intent, invariants and external constraints. Keep the four read endpoints and `internal/dashboard/openapi.yaml` in sync.
 
-## Testing Guidelines
+Place tests beside their implementation. Prefer table-driven Go tests for parsing and validation. Use Vitest with Testing Library for the SPA. Start with a failing test when practical. Keep mobile targets accessible and verify the four views at narrow widths.
 
-Use Go's standard `testing` package and Vitest/Testing Library in `frontend`. Place tests beside implementation and prefer table-driven tests for parsing, validation, and value types. New behavior should include a failing test first when practical. Run `make test` before opening a PR, `make test-e2e` for UI/API changes, and `scripts/smoke.sh` after outbox or mirror changes.
+## Changes and reviews
 
-## Commit & Pull Request Guidelines
+History uses Conventional Commits such as `fix(finance): close projections on the final calendar day`. Keep changes atomic and scoped by intent. PRs should explain the behavior, include verification commands and relevant issues or ADRs, and use synthetic screenshots for visible changes.
 
-History uses Conventional Commits, for example `fix(sheets): treat missing tab as empty range` and `feat(dashboard): unfold pick months + proiezioni, italianize UI`. Keep commits atomic and scoped by intent. Pull requests should describe the behavior change, list verification commands, link related issues or ADRs, and include screenshots for visible UI changes.
+## Private data
 
-## Security & Configuration Tips
-
-Do not commit `.env` files, Google service-account JSON, spreadsheet IDs from private environments, or local database artifacts. Configure local runs with `GOOGLE_SPREADSHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`, optional `SPESE_PORT`, `SPESE_DB_PATH`, and `SPESE_RABBITMQ_URL`.
+Keep credentials, personal transactions, local databases, private module sources, and real screenshots out of version control. Load the Firefly token from `FIREFLY_TOKEN_FILE` only on the server. Use `GOPRIVATE=github.com/prodzombie/shored` when calling Go directly.

@@ -1,192 +1,79 @@
-# Spese v2
+# Spese
 
-Spese è un’applicazione single-user per movimenti, saldi, riconciliazioni e analisi finanziarie. SQLite è l’unica fonte di verità; Google Sheets è un mirror/export asincrono derivato tramite outbox e RabbitMQ.
+Dashboard personale in italiano per Firefly III. Apri **Oggi** per vedere il margine di fine mese, le categorie che sono cambiate e l’andamento del patrimonio. Tocca una cifra per risalire ai movimenti. Inserimenti e correzioni si fanno in Firefly.
 
-Il runtime HTTP è un singolo binario Go che incorpora la SPA React e serve UI, API e dettatura dalla stessa origine.
+<img src="docs/screenshots/oggi.png" width="320" alt="Oggi su iPhone con dati dimostrativi, margine, entrate, uscite e risparmio">
 
-## Stack
+## Avvio
 
-- Go 1.25, SQLite e migrazioni numerate transazionali
-- React 19, TypeScript strict, Vite 8 e Tailwind CSS 4
-- componenti shadcn/ui personalizzati, React Router, TanStack Query, React Hook Form e Zod
-- Recharts attraverso il wrapper chart shadcn
-- RabbitMQ e transactional outbox per il mirror Google Sheets
-- ElevenLabs e OpenCode opzionali per la dettatura
-- Node.js 24 LTS solo per sviluppo e build, mai nel runtime
+Servono Go 1.25 o successivo e accesso in lettura al modulo privato `github.com/prodzombie/shored`. Con l’autenticazione GitHub già configurata per il download di moduli privati, la demo include dodici mesi di dati sintetici e la SPA precompilata.
 
-## Avvio locale
+```sh
+make run-demo
+```
 
-```bash
-nix develop
+Apri [localhost:8080](http://127.0.0.1:8080). La demo ignora le credenziali Firefly. Per usare i tuoi dati copia `.env.example` in `.env`, imposta le variabili e avvia `make run`.
+
+| Variabile | Uso |
+| --- | --- |
+| `FIREFLY_BASE_URL` | Indirizzo di Firefly raggiungibile da Go, senza il suffisso `/api/v1`. Usa HTTPS fuori da localhost. |
+| `FIREFLY_TOKEN_FILE` | Percorso del file privato contenente il solo token. Go lo legge all’avvio. |
+| `FIREFLY_PUBLIC_URL` | Indirizzo usato nei link del browser. Se omesso vale `FIREFLY_BASE_URL`. |
+| `SPESE_HOST`, `SPESE_PORT` | Per impostazione iniziale il server ascolta su `127.0.0.1:8080`. |
+| `SPESE_TIMEZONE` | Fuso dei mesi e dei movimenti, inizialmente `Europe/Rome`. |
+| `SPESE_TAILSCALE_USER` | Login ammesso dietro [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve). Richiede un indirizzo IP di loopback. |
+
+L’istanza serve un solo utente. Senza `SPESE_TAILSCALE_USER` chi raggiunge il server può leggere le finanze. Mantieni il listener su loopback e usa un proxy autenticato per l’accesso remoto. Con Serve, Spese verifica l’intestazione `Tailscale-User-Login`. Anche i processi locali sul server devono essere fidati. Il token rimane sul server. Dopo la rotazione riavvia l’app.
+
+## Come leggere i dati
+
+- **Oggi** calcola il risparmio come entrate ricevute meno uscite fino a oggi. I giroconti sono esclusi. La stima sottrae dal risparmio la mediana delle spese registrate dopo lo stesso giorno nei tre mesi precedenti. Per esempio, con 800 € risparmiati e spese residue di 310, 420 e 970 €, il margine stimato è 380 €. Il pulsante *Come si calcola* apre i mesi di confronto.
+- **Spese** confronta la spesa cumulata e le singole categorie fino allo stesso giorno. A fine mese confronta i mesi interi. Lo storico copre dodici mesi. Puoi aprire anche esercenti, spese maggiori e uscite senza categoria.
+- **Patrimonio** somma i saldi in euro di attività e passività con il segno restituito da Firefly. La variazione usa il saldo alla fine del mese che precede i 3, 6 o 12 mesi selezionati.
+- **Movimenti** filtra per periodo, conto, tipo, categoria, esercente e testo. I totali si riferiscono a tutta la selezione. Ogni pagina mostra al massimo 30 registrazioni. I movimenti suddivisi hanno una riga per voce e un link al gruppo originale in Firefly.
+
+La stima descrive le abitudini di spesa. Non impone un tetto e non anticipa entrate, budget o scadenze. Se in uno dei tre mesi precedenti mancano sia entrate sia uscite in euro, Spese omette la stima. Un’importazione parziale può comunque alterare il confronto. Le altre valute vengono segnalate ed escluse dai totali.
+
+## Aggiornamento
+
+Go legge solo con GET movimenti, conti e categorie di Firefly. Shored conserva in memoria fino a 64 voci per ciascuna delle tre cache. Le viste riusano le stesse letture e le richieste simultanee per la stessa chiave condividono il caricamento.
+
+| Dati | Validità | Età massima in caso di errore |
+| --- | --- | --- |
+| Mese corrente | 5 minuti | 24 ore |
+| Mesi chiusi | 6 ore | 72 ore |
+| Categorie | 1 ora | 24 ore |
+
+Il browser ricontrolla la vista ogni minuto. Il pulsante di aggiornamento forza una nuova lettura delle risorse della vista. Un avviso segnala l’uso di una copia precedente. Senza una copia utilizzabile, una risposta 503 consente di riprovare. Un riavvio svuota le cache. La dashboard non apre il vecchio database SQLite e non esegue migrazioni o sincronizzazioni con Google Sheets.
+
+Il contratto delle quattro viste è disponibile in [OpenAPI](internal/dashboard/openapi.yaml) e su `GET /api/v1/openapi.yaml`. `/healthz` e `/readyz` verificano il processo. `make smoke-local` interroga anche le quattro viste senza stampare importi.
+
+## Sviluppo e verifica
+
+Con Node 24, dalla radice della repo esegui
+
+```sh
 make frontend-install
 make build
-make run-demo
+make test
+make lint
+(cd frontend && npx playwright install chromium webkit)
+make test-e2e
 ```
 
-Aprire `http://127.0.0.1:8080`. `make run-demo` rigenera esclusivamente `tmp/spese-demo.db`; il seeder rifiuta percorsi che non contengono `demo`.
+Vite aggiorna gli asset versionati in `web/dist`. Playwright avvia la demo sulla porta 8085, verifica WebKit e Chromium da 320 a 390 px e salva schermate sintetiche in `tmp/screenshots`. Per usare un checkout locale di Shored puoi impostare un workspace Go con `go work init . ../shored`. Le build di rilascio usano la versione fissata in `go.mod`.
 
-Per lavorare con HMR:
+La CI pubblica verifica la SPA e i pacchetti Go indipendenti da Shored. I push su main eseguono anche i test integrati se è configurato `SHORED_TOKEN`, con sola lettura dei contenuti della repo privata. Il workflow disabilita la cache Go e non pubblica sorgenti privati.
 
-```bash
-make run-demo
-npm --prefix frontend run dev
+## Distribuzione
+
+Su Linux con Docker Compose, configura `.env` indicando il percorso del token e gli ID numerici di un utente non privilegiato che possa leggerlo (`SPESE_UID`, `SPESE_GID`). Il container usa la rete host, ascolta su loopback e monta il token in sola lettura.
+
+```sh
+make linux
+docker compose up -d --build
 ```
 
-Vite inoltra `/api` a `127.0.0.1:8080` e riscrive l’Origin verso la stessa origine backend. Il deployment non richiede né espone un server Vite.
+`make linux` incorpora l’attuale `web/dist`. Per distribuire su un’altra macchina della stessa architettura bastano `bin/spese-linux`, `Dockerfile`, `.dockerignore` e `docker-compose.yml`. Configura token e ambiente direttamente sulla destinazione. Il contesto di build include solo il binario. Per pubblicare sulla rete privata imposta prima `SPESE_TAILSCALE_USER` e configura Serve verso il listener.
 
-## Comandi
-
-```text
-make frontend-install  npm ci dal lockfile
-make frontend-build    typecheck e build Vite in web/dist
-make build             SPA + spese + worker + tool migrazione
-make test              race test Go + typecheck/test frontend
-make lint              go vet, golangci-lint se presente, ESLint
-make test-e2e          flussi Playwright desktop e mobile
-make run               server locale
-make run-demo          dati dimostrativi e server senza servizi esterni
-make run-local         server con outbox/RabbitMQ e mirror JSON locale
-make run-worker-local  worker del mirror JSON locale
-make smoke-local       verifica HTTP/outbox/worker locale
-make nix-build         artefatti Nix
-```
-
-Build riproducibile da checkout pulita:
-
-```bash
-npm --prefix frontend ci
-npm --prefix frontend run build
-go test -race ./...
-go build -o bin/spese ./cmd/spese
-```
-
-## Runtime
-
-Il server espone:
-
-- `/`, `/movimenti`, `/analisi`, `/ricorrenti`, `/conti`, `/categorie`, `/impostazioni`: SPA
-- `/api/v1/*`: API JSON versionata
-- `/api/v1/openapi.yaml`: contratto OpenAPI 3.1
-- `/api/v1/dictation/*`: fallback audio, conferma batch e WebSocket quando abilitati
-- `/healthz`: liveness del processo
-- `/readyz`: readiness SQLite
-- `/assets/*`: asset Vite hashati con cache immutabile
-
-Il documento HTML non è memorizzabile in cache. Route API, health e WebSocket non ricevono mai il fallback SPA.
-
-## Contabilità
-
-Il ledger usa un movimento logico con posting firmati:
-
-- attività positive e passività negative;
-- spesa: posting negativo sul conto;
-- entrata e rimborso: posting positivo;
-- trasferimento: due posting su conti diversi con somma zero e nessuna categoria;
-- draft e void non incidono sui saldi;
-- le allocazioni coprono integralmente spese, entrate e rimborsi;
-- un rimborso riduce la spesa della categoria originale;
-- gli importi sono sempre centesimi `int64` nel backend.
-
-Il saldo a una data parte dall’ultima riconciliazione con `closed_through <= asOf`, oppure dal saldo iniziale, e applica i posting successivi. Un movimento retrodatato prima di un anchor cambia le analisi storiche ma non il saldo successivo all’anchor.
-
-## Migrazione legacy
-
-`spese-migrate` opera solo sul file indicato e non contatta servizi esterni. Il default è un dry-run su copia SQLite isolata:
-
-```bash
-go run ./cmd/spese-migrate -db /copia/spese.db
-```
-
-Il report JSON include versioni schema, tabelle legacy preservate, record convertiti, totali mensili e verifica dei trasferimenti zero-sum. Per applicare:
-
-```bash
-go run ./cmd/spese-migrate -db /copia/spese.db -dry-run=false
-```
-
-Prima dell’applicazione viene creato un backup consistente con `VACUUM INTO`. Anche l’avvio applicativo crea automaticamente un backup `*.pre-v2-*.bak` prima di trasformare un database non versionato. Le tabelle originali restano `legacy_*` durante la finestra di rollback.
-
-Ripristino testato:
-
-```bash
-go run ./cmd/spese-migrate -db /copia/spese.db -restore /copia/spese.db.backup-TIMESTAMP
-```
-
-Il comando preserva a sua volta il file corrente come `*.before-restore-*`. Fermare web e worker prima di migrare o ripristinare. Non eseguire questi comandi direttamente sul file di produzione senza copia e finestra operativa.
-
-La conversione:
-
-- assegna ID UUID deterministici a conti, categorie e record legacy;
-- deduplica categorie e sottocategorie senza distinzione maiuscole/minuscole;
-- converte entrate, spese e adjustment mantenendone la natura;
-- accoppia trasferimenti solo con data, importo opposto, conti distinti e nota coincidenti;
-- interrompe l’intera transazione in presenza di match mancanti o ambigui;
-- converte gli snapshot `YYYY-MM`, documentati come saldi di fine mese, nell’ultimo giorno reale del mese;
-- mantiene i dati sorgente nelle tabelle `legacy_*`.
-
-## Ricorrenze
-
-Il catch-up parte all’avvio e viene rieseguito ogni ora. `UNIQUE(rule_id, scheduled_for)` e la transazione che include occurrence, movimento, posting, allocazioni e avanzamento della regola impediscono duplicati anche con retry concorrenti. I giorni 29–31 vengono limitati all’ultimo giorno valido.
-
-Gli importi fissi usano `auto_post`; quelli variabili sono bozze `needs_confirmation` e restano stimati nel forecast. Le modifiche alle regole non riscrivono occurrence o movimenti passati.
-
-## Mirror Sheets
-
-Ogni mutation locale registra un evento nella stessa transazione SQLite. Il relay pubblica su RabbitMQ con conferma; `spese-worker` ricostruisce tab derivate (`accounts`, `categories`, `movements`, `postings`, `allocations`, `reconciliations`, `recurring_rules`). Le celle vengono scritte come `RAW` per evitare formula injection.
-
-Il mirror può essere `none`, `local` o `google`:
-
-```bash
-SPESE_SHEET_MIRROR_BACKEND=local
-SPESE_LOCAL_SHEET_PATH=tmp/local-sheet.json
-SPESE_RABBITMQ_URL=amqp://guest:guest@localhost:5672/
-```
-
-Per Google servono anche `GOOGLE_SPREADSHEET_ID` e `GOOGLE_SERVICE_ACCOUNT_FILE`. Il worker deve condividere lo stesso file SQLite persistente del web process.
-
-## Configurazione
-
-Variabili principali:
-
-```text
-SPESE_HOST=127.0.0.1
-SPESE_PORT=8080
-SPESE_DB_PATH=spese.db
-SPESE_TIMEZONE=Europe/Rome
-SPESE_SHEET_MIRROR_BACKEND=auto|none|local|google
-SPESE_RABBITMQ_URL=...
-SPESE_RABBITMQ_QUEUE=spese.sheet-sync
-SPESE_LOCAL_SHEET_PATH=tmp/local-sheet.json
-```
-
-Dettatura opzionale:
-
-```text
-SPESE_DICTATION_ENABLED=true
-ELEVENLABS_API_KEY=...
-SPESE_OPENCODE_URL=http://127.0.0.1:4096
-SPESE_OPENCODE_USERNAME=opencode
-SPESE_OPENCODE_PASSWORD=...
-SPESE_OPENCODE_PROVIDER=...
-SPESE_OPENCODE_MODEL=...
-SPESE_OPENCODE_AGENT=dictation
-```
-
-Le chiavi restano nel server. I test usano adapter e route mockate, non effettuano chiamate ElevenLabs/OpenCode reali.
-
-## Sicurezza
-
-Spese conserva intenzionalmente il modello single-user e non implementa login, multi-tenancy o ruoli. Il default ascolta solo su `127.0.0.1`. Per accesso remoto usare TLS e autenticazione nel reverse proxy; non pubblicare direttamente la porta applicativa.
-
-Il server applica Origin check e header CSRF same-origin alle mutation, Origin check ai WebSocket, request ID, body limit, validazione audio, timeout HTTP, CSP, frame denial, MIME sniffing denial e foreign key SQLite su ogni connessione usata. I log non includono body, audio o credenziali.
-
-## Docker
-
-```bash
-docker compose up --build
-```
-
-Compose usa il mirror JSON locale per default, porta 8080 e un volume condiviso `/data`. Per Google aggiungere credenziali e bind mount tramite un override Compose, senza commetterle.
-
-## ADR
-
-Le decisioni storiche sono in `docs/adr`. ADR-0022 descrive il big-bang v2 e supersede le parti incompatibili degli ADR precedenti; ADR-0021 resta valido per outbox, RabbitMQ e mirror derivato.
+`nix develop` apre la shell di sviluppo. `make nix-build` e `make nix-docker` preparano le dipendenze in una directory temporanea con `go mod vendor` prima della build isolata. Lo store Nix locale conterrà i sorgenti del modulo privato. Evita cache Nix pubbliche. Il modulo NixOS riceve il pacchetto costruito e il percorso del token tramite `services.spese.package` e `services.spese.tokenFile`.
