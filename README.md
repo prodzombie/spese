@@ -27,10 +27,19 @@ L’istanza serve un solo utente. Senza `SPESE_TAILSCALE_USER` chi raggiunge il 
 
 ## Come leggere i dati
 
-- **Oggi** calcola il risparmio come entrate ricevute meno uscite fino a oggi. I giroconti sono esclusi. La stima sottrae dal risparmio la mediana delle spese registrate dopo lo stesso giorno nei tre mesi precedenti. Per esempio, con 800 € risparmiati e spese residue di 310, 420 e 970 €, il margine stimato è 380 €. Il pulsante *Come si calcola* apre i mesi di confronto.
+- **Oggi** calcola il risparmio come entrate ricevute meno uscite fino a oggi. I giroconti sono esclusi. Per ottenere il margine di fine mese, Spese sottrae dal risparmio le uscite stimate da domani. *Come si calcola* mostra gli importi usati e le eventuali esclusioni. Tocca un mese per vedere tutte le uscite del periodo.
 - **Spese** confronta la spesa cumulata e le singole categorie fino allo stesso giorno. A fine mese confronta i mesi interi. Lo storico copre dodici mesi. Puoi aprire anche esercenti, spese maggiori e uscite senza categoria.
 - **Patrimonio** somma i saldi in euro di attività e passività con il segno restituito da Firefly. La variazione usa il saldo alla fine del mese che precede i 3, 6 o 12 mesi selezionati.
 - **Movimenti** filtra per periodo, conto, tipo, categoria, esercente e testo. I totali si riferiscono a tutta la selezione. Ogni pagina mostra al massimo 30 registrazioni. I movimenti suddivisi hanno una riga per voce e un link al gruppo originale in Firefly.
+
+### Come si calcola il margine
+
+Se oggi è il 17, Spese somma le uscite dal 18 a fine mese per ciascuno dei tre mesi precedenti. Prima di prendere la mediana dei tre totali, esclude da ciascun mese le singole spese eccezionali. Il filtro riguarda solo la previsione. Una spesa già sostenuta questo mese riduce sempre il risparmio effettivo.
+
+- **Importi insoliti.** Spese ordina tutte le uscite positive in euro dei tre mesi interi. Con meno di otto uscite mantiene tutti gli importi. Altrimenti considera insoliti gli importi superiori a `Q3 + 1,5 × (Q3 − Q1)`. I quartili Q1 e Q3 sono gli importi al 25% e al 75% della lista, con le posizioni arrotondate per eccesso.
+- **Pagamenti ripetuti.** Un importo insolito resta nella stima se in almeno uno degli altri due mesi compare un pagamento simile allo stesso destinatario. Spese confronta gli ID dei destinatari in Firefly e accetta una differenza massima del 20% dell’importo minore. Non serve impostare le ricorrenze in Firefly III. Una bolletta trimestrale o un pagamento senza ID del destinatario può sfuggire al confronto.
+
+Per esempio, tre rate da 800 € restano nella stima. Due versamenti eccezionali di 5.000 € e 8.000 € in mesi diversi possono essere esclusi anche se uno va allo stesso destinatario delle rate. Se dopo il filtro restano 830, 840 e 850 €, la mediana è 840 €. Con 1.500 € risparmiati finora, il margine previsto è **660 €**.
 
 La stima descrive le abitudini di spesa. Non impone un tetto e non anticipa entrate, budget o scadenze. Se in uno dei tre mesi precedenti mancano sia entrate sia uscite in euro, Spese omette la stima. Un’importazione parziale può comunque alterare il confronto. Le altre valute vengono segnalate ed escluse dai totali.
 
