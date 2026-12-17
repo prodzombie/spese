@@ -3,7 +3,7 @@ PKG := ./...
 BIN := bin/$(APP_NAME)
 WORKER_BIN := bin/$(APP_NAME)-worker
 
-.PHONY: all help setup tidy fmt vet lint test test-go test-frontend test-e2e frontend-install frontend-build build run run-demo demo-data run-local run-worker run-worker-local run-e2e smoke-local clean dev nix-build nix-docker
+.PHONY: all help setup tidy fmt vet lint test test-go test-frontend test-e2e frontend-install frontend-build build run run-demo run-local run-worker run-worker-local run-e2e smoke-local clean dev nix-build nix-docker
 
 all: help
 
@@ -24,8 +24,7 @@ help: ## Show this help message
 	@echo ""
 	@echo "Run:"
 	@echo "  run            Run application locally"
-	@echo "  run-demo       Reset demo data and run the local-only application"
-	@echo "  demo-data      Reset tmp/spese-demo.db with rolling example data"
+	@echo "  run-demo       Serve twelve months of example data"
 	@echo "  run-local      Run web app with Rabbit sheet-sync publisher"
 	@echo "  run-worker     Run Rabbit sheet-sync worker"
 	@echo "  run-worker-local Run worker mirroring to tmp/local-sheet.json"
@@ -91,17 +90,11 @@ build: frontend-build
 run:
 	go run ./cmd/spese
 
-demo-data:
-	go run ./cmd/spese-demo -db tmp/spese-demo.db
-
-run-demo: demo-data
-	SPESE_DB_PATH=tmp/spese-demo.db SPESE_SHEET_MIRROR_BACKEND=none go run ./cmd/spese
+run-demo:
+	SPESE_DEMO=true go run ./cmd/spese
 
 run-e2e:
-	mkdir -p tmp
-	rm -f tmp/spese-e2e-demo.db tmp/spese-e2e-demo.db-shm tmp/spese-e2e-demo.db-wal
-	go run ./cmd/spese-demo -db tmp/spese-e2e-demo.db
-	SPESE_HOST=127.0.0.1 SPESE_PORT=8085 SPESE_DB_PATH=tmp/spese-e2e-demo.db SPESE_SHEET_MIRROR_BACKEND=none go run ./cmd/spese
+	SPESE_HOST=127.0.0.1 SPESE_PORT=8085 SPESE_DEMO=true go run ./cmd/spese
 
 run-local:
 	mkdir -p tmp
