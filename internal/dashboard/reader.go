@@ -3,6 +3,7 @@ package dashboard
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/prodzombie/shored"
@@ -50,19 +51,45 @@ func (r *Reader) read(ctx context.Context, end time.Time, count int, balances, r
 	d.categories = names.value
 	d.stale = names.stale
 	start := time.Date(end.Year(), end.Month(), 1, 0, 0, 0, 0, end.Location())
-	for i := 1 - count; i <= 0; i++ {
-		first := start.AddDate(0, i, 0)
-		through := first.AddDate(0, 1, -1)
-		if i == 0 {
-			through = end
-		}
-		m, at, stale, err := r.month(ctx, first, through, balances, refresh)
-		if err != nil {
-			return dataset{}, err
-		}
-		d.months = append(d.months, m)
-		d.updatedAt = at
-		d.stale = d.stale || stale
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	var wg sync.WaitGroup
+	d.months = make([]finance.Month, count)
+	stale := make([]bool, count)
+	jobs := make(chan int, count)
+	for i := range count {
+		jobs <- i
+	}
+	close(jobs)
+	for range min(count, 4) {
+		wg.Go(func() {
+			for i := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				first := start.AddDate(0, i+1-count, 0)
+				through := first.AddDate(0, 1, -1)
+				if i == count-1 {
+					through = end
+				}
+				m, at, old, err := r.month(ctx, first, through, balances, refresh)
+				if err != nil {
+					cancel(err)
+					return
+				}
+				d.months[i], stale[i] = m, old
+				if i == count-1 {
+					d.updatedAt = at
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if err := context.Cause(ctx); err != nil {
+		return dataset{}, err
+	}
+	for _, old := range stale {
+		d.stale = d.stale || old
 	}
 	return d, nil
 }

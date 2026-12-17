@@ -82,3 +82,45 @@ func TestThroughDate(t *testing.T) {
 		}
 	}
 }
+
+type gatedSource struct {
+	stubSource
+	started chan struct{}
+	release chan struct{}
+}
+
+func (s *gatedSource) Transactions(ctx context.Context, _ time.Time) ([]finance.Transaction, error) {
+	s.started <- struct{}{}
+	select {
+	case <-s.release:
+		return nil, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestBoundedHistory(t *testing.T) {
+	start := time.Now()
+	s := &gatedSource{started: make(chan struct{}, 12), release: make(chan struct{})}
+	r := New(s, fakeclock.New(start))
+	result := make(chan error, 1)
+	go func() { _, err := r.read(t.Context(), start, 12, false, false); result <- err }()
+	for i := range 4 {
+		select {
+		case <-s.started:
+		case <-time.After(time.Second):
+			close(s.release)
+			<-result
+			t.Fatalf("only %d parallel loads", i)
+		}
+	}
+	select {
+	case <-s.started:
+		t.Error("more than four months in flight")
+	case <-time.After(25 * time.Millisecond):
+	}
+	close(s.release)
+	if err := <-result; err != nil {
+		t.Fatal(err)
+	}
+}
