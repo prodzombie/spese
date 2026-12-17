@@ -57,3 +57,8 @@ data/*.db
 .envrc
 result
 result-*
+
+# Private Go dependencies and local workspaces
+/vendor/
+/go.work
+/go.work.sum

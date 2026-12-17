@@ -41,17 +41,21 @@ setup:
 dev:
 	nix develop
 
-nix-build:
-	nix build
-
-nix-docker:
-	nix build .#docker
+# Give the isolated Nix builder local dependencies without passing credentials.
+nix-docker: NIX_OUTPUT = \#docker
+nix-build nix-docker:
+	@set -e; \
+	stage=$$(mktemp -d); \
+	trap 'rm -rf "$$stage"' EXIT; \
+	cp -R go.mod go.sum flake.nix flake.lock cmd internal web "$$stage/"; \
+	GOWORK=off go mod vendor -o "$$stage/vendor"; \
+	nix build "path:$$stage$(NIX_OUTPUT)"
 
 tidy:
 	go mod tidy
 
 fmt:
-	gofmt -s -w .
+	gofmt -s -w cmd internal web
 
 vet:
 	go vet $(PKG)
