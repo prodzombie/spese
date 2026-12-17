@@ -15,3 +15,11 @@ type Transaction struct {
 	Currency      string `json:"currency"`
 	Cents         int64  `json:"cents"`
 }
+
+type Account struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Cents     int64  `json:"cents"`
+	Currency  string `json:"currency"`
+	Liability bool   `json:"liability"`
+}

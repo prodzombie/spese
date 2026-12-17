@@ -116,3 +116,22 @@ func TestMonthlyScope(t *testing.T) {
 		t.Fatalf("rows: %+v, %v", got, err)
 	}
 }
+
+func TestAccountBalances(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/firefly/api/v1/accounts" || r.URL.Query().Get("date") != "2025-03-31" {
+			t.Errorf("url %s", r.URL)
+		}
+		fmt.Fprint(w, `{"data":[
+   {"id":"1","attributes":{"name":"Banca","type":"asset","currency_code":"EUR","current_balance":"1200.99","virtual_balance":"50.00"}},
+   {"id":"2","attributes":{"name":"Mutuo","type":"liabilities","currency_code":"EUR","current_balance":"-500"}},
+   {"id":"3","attributes":{"name":"Prestito","type":"liability","currency_code":"EUR","current_balance":"30"}},
+   {"id":"4","attributes":{"name":"Mercato","type":"expense"}},
+   {"id":"5","attributes":{"name":"Estero","type":"asset","currency_code":"USD","current_balance":"8.50"}}
+  ],"meta":{"pagination":{"current_page":1,"total_pages":1}}}`)
+	})
+	got, err := c.Accounts(t.Context(), time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC))
+	if err != nil || len(got) != 4 || got[0].ID != "1" || got[0].Name != "Banca" || got[0].Cents != 120099 || got[0].Liability || !got[1].Liability || got[1].Cents != -50000 || !got[2].Liability || got[2].Cents != 3000 || got[3].Currency != "USD" || got[3].Cents != 0 {
+		t.Fatalf("accounts: %+v, %v", got, err)
+	}
+}

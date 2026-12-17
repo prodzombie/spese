@@ -132,3 +132,30 @@ func (c *Client) Transactions(ctx context.Context, month time.Time) ([]finance.T
 	}
 	return rows, nil
 }
+
+type account struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Currency string `json:"currency_code"`
+	Balance  string `json:"current_balance"`
+}
+
+func (c *Client) Accounts(ctx context.Context, date time.Time) ([]finance.Account, error) {
+	items, err := readAll[account](ctx, c, "accounts", url.Values{"date": {date.Format(time.DateOnly)}})
+	if err != nil {
+		return nil, err
+	}
+	var accounts []finance.Account
+	for _, item := range items {
+		a := item.Attributes
+		if a.Type != "asset" && a.Type != "liability" && a.Type != "liabilities" {
+			continue
+		}
+		value, err := euroAmount(a.Currency, a.Balance)
+		if err != nil {
+			return nil, err
+		}
+		accounts = append(accounts, finance.Account{ID: item.ID, Name: a.Name, Currency: a.Currency, Cents: value, Liability: a.Type != "asset"})
+	}
+	return accounts, nil
+}
