@@ -1,0 +1,92 @@
+package dashboard
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/prodzombie/shored/fakeclock"
+
+	"spese/internal/finance"
+)
+
+type sampleSource struct{ stubSource }
+
+func (s *sampleSource) Transactions(_ context.Context, m time.Time) ([]finance.Transaction, error) {
+	s.transactions.Add(1)
+	return []finance.Transaction{
+		{ID: "1", GroupID: "7", Date: m.Format(time.DateOnly), Kind: "deposit", Currency: "EUR", Cents: 10000, DestinationID: "a", Destination: "Banca"},
+		{ID: "2", GroupID: "8", Date: m.Format(time.DateOnly), Kind: "withdrawal", Description: "Carta", CategoryID: "12", Currency: "EUR", Cents: 2700, SourceID: "a", Source: "Banca", DestinationID: "b", Destination: "Bar"},
+		{ID: "3", Date: m.AddDate(0, 0, 20).Format(time.DateOnly), Kind: "withdrawal", Currency: "EUR", Cents: 2000},
+		{ID: "4", Date: m.Format(time.DateOnly), Kind: "withdrawal", Currency: "CHF"},
+	}, nil
+}
+
+func (s *sampleSource) Accounts(_ context.Context, date time.Time) ([]finance.Account, error) {
+	return []finance.Account{
+		{ID: "a", Name: "Banca", Currency: "EUR", Cents: int64(date.Month()) * 5000},
+		{ID: "c", Name: "Estero", Currency: "USD"},
+	}, nil
+}
+
+func testAPI(t *testing.T, source Source) http.Handler {
+	t.Helper()
+	loc, err := time.LoadLocation("Europe/Rome")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := fakeclock.New(time.Date(2026, 1, 16, 23, 30, 0, 0, time.UTC))
+	r := New(source, clock)
+	t.Cleanup(r.Close)
+	return r.Handler(loc, "https://money.example/firefly")
+}
+
+func fetch(t *testing.T, h http.Handler, path string, out any) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/dashboard/"+path, nil))
+	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("%s: %d %v %s", path, w.Code, w.Header(), w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOverview(t *testing.T) {
+	s := new(sampleSource)
+	h := testAPI(t, s)
+	var reply struct {
+		Meta struct {
+			Today, AsOf, UpdatedAt, FireflyURL string
+			ExcludedCurrencies                 []string
+			Stale                              bool
+		}
+		Data struct {
+			Flow       finance.Flow
+			Forecast   *finance.Estimate
+			Daily      []finance.Point
+			Categories []finance.Category
+			Balances   []*finance.Balance
+		}
+	}
+	fetch(t, h, "overview", &reply)
+	m, d := reply.Meta, reply.Data
+	if m.AsOf != "2026-01-17" || m.Today != m.AsOf || m.Stale || m.UpdatedAt != "2026-01-16T23:30:00Z" || m.FireflyURL != "https://money.example/firefly" || len(m.ExcludedCurrencies) != 2 || m.ExcludedCurrencies[0] != "CHF" || m.ExcludedCurrencies[1] != "USD" {
+		t.Fatalf("meta: %+v", m)
+	}
+	if d.Flow.SavingsCents != 7300 || d.Forecast == nil || d.Forecast.MarginCents != 5300 || d.Categories[0].Name != "Casa" || len(d.Daily) != 31 || len(d.Balances) != 4 || d.Balances[3].NetCents != 5000 {
+		t.Fatalf("overview: %+v", d)
+	}
+	fetch(t, h, "overview?month=2025-11", &reply)
+	if reply.Meta.AsOf != "2025-11-30" || reply.Data.Flow.ExpenseCents != 4700 || s.transactions.Load() != 6 {
+		t.Fatalf("past: %+v, calls %d", reply.Meta, s.transactions.Load())
+	}
+	fetch(t, h, "overview?month=2025-11&refresh=1", &reply)
+	if s.transactions.Load() != 10 {
+		t.Error("expected refresh of the four displayed months")
+	}
+}
