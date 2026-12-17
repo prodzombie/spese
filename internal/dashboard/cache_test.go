@@ -1,7 +1,10 @@
 package dashboard
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -189,5 +192,35 @@ func TestCapacity(t *testing.T) {
 	}
 	if count != 64 {
 		t.Errorf("%d resident months, want 64", count)
+	}
+}
+
+func TestCacheDiagnostics(t *testing.T) {
+	var buf bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(before)
+	c := newCache[int](fakeclock.New(time.Now()))
+	ctx := t.Context()
+	get := func(key string) {
+		_, _ = c.read(ctx, key, current, func(context.Context) (int, error) {
+			if key == "private2" {
+				return 0, context.DeadlineExceeded
+			}
+			return 9, nil
+		})
+	}
+	get("private")
+	get("private")
+	get("private2")
+	c.entries.Close()
+	<-c.entries.Done()
+	for _, s := range []string{"hit", "miss", "loaded", "failed"} {
+		if !strings.Contains(buf.String(), s) {
+			t.Errorf("missing %q in %s", s, buf.String())
+		}
+	}
+	if strings.Contains(buf.String(), "private") || strings.Contains(buf.String(), "deadline") {
+		t.Fatal("key or error in log")
 	}
 }

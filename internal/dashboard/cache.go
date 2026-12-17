@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"log/slog"
 	"sync/atomic"
 	"time"
 
@@ -29,7 +30,19 @@ type cache[T any] struct {
 }
 
 func newCache[T any](clock shored.Clock) *cache[T] {
-	return &cache[T]{entries: shored.New[snapshot[T]](shored.WithClock(clock), shored.WithCapacity(64)), now: clock.Now}
+	logger := slog.Default()
+	report := func(event string) func(context.Context, string) {
+		return func(context.Context, string) { logger.Debug("shored", "event", event) }
+	}
+	failed := func(context.Context, string, error) { logger.Warn("shored", "event", "load failed") }
+	events := shored.Events{
+		Hit: report("hit"), Miss: report("miss"), LoadSuccess: report("loaded"), LoadError: failed,
+		BackgroundLoadSuccess: report("background loaded"), BackgroundLoadError: failed, StaleIfError: report("stale"),
+	}
+	return &cache[T]{
+		entries: shored.New[snapshot[T]](shored.WithClock(clock), shored.WithCapacity(64), shored.WithSyncEvents(), shored.WithEvents(events)),
+		now:     clock.Now,
+	}
 }
 
 func (c *cache[T]) read(ctx context.Context, key string, p policy, load func(context.Context) (T, error)) (snapshot[T], error) {
