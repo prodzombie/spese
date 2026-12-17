@@ -55,3 +55,40 @@ func TestDashboardRuntime(t *testing.T) {
 		t.Error("touched SQLite")
 	}
 }
+
+func TestBrowserURL(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"data":[],"meta":{"pagination":{"current_page":1,"total_pages":1}}}`)
+	}))
+	defer upstream.Close()
+	t.Setenv("SPESE_DEMO", "false")
+	t.Setenv("FIREFLY_BASE_URL", upstream.URL)
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte("test-secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FIREFLY_TOKEN_FILE", path)
+	for _, raw := range []string{"javascript:alert(1)", "https://x:pass@example.org", "https://example.org/?token=test"} {
+		t.Setenv("FIREFLY_PUBLIC_URL", raw)
+		if _, err := config.DashboardFromEnv(); err == nil {
+			t.Error("unsafe browser URL accepted")
+		}
+	}
+	for raw, expected := range map[string]string{"": upstream.URL, "https://money.example/firefly/": "https://money.example/firefly"} {
+		t.Setenv("FIREFLY_PUBLIC_URL", raw)
+		cfg, err := config.DashboardFromEnv()
+		if err != nil {
+			t.Fatal(err)
+		}
+		handler, closeApp, err := application(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer closeApp()
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/dashboard/overview", nil))
+		if w.Code != 200 || !strings.Contains(w.Body.String(), `"fireflyUrl":"`+expected+`"`) {
+			t.Error("browser did not receive the configured Firefly URL")
+		}
+	}
+}

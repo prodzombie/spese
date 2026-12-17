@@ -87,7 +87,7 @@ func application(cfg config.Dashboard) (http.Handler, func(), error) {
 	for _, path := range []string{"GET /healthz", "GET /readyz"} {
 		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	}
-	mux.Handle("/api/", reader.Handler(cfg.Location, cfg.BaseURL))
+	mux.Handle("/api/", reader.Handler(cfg.Location, cfg.PublicURL))
 	mux.Handle("/", frontend)
 	return securityHeaders(mux), reader.Close, nil
 }
