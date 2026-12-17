@@ -8,6 +8,8 @@ import { todayInRome } from "@/lib/format"
 
 import { monthName } from "./format"
 
+class InvalidFilters extends Error {}
+
 interface Meta {
   asOf: string
   today: string
@@ -69,10 +71,15 @@ export function Frame<T>({ view, children }: Props<T>) {
       if (manual.current) params.set("refresh", "1")
       manual.current = false
       const response = await fetch(`/api/v1/dashboard/${view}?${params}`, { signal })
+      if (response.status === 400) {
+        const problem = await response.json() as { message: string }
+        throw new InvalidFilters(problem.message)
+      }
       if (!response.ok) throw new Error("Firefly non disponibile")
       return await response.json() as Report<T>
     },
     staleTime: 0,
+    retry: false,
     refetchOnWindowFocus: true,
     refetchInterval: 60_000,
   })
@@ -120,6 +127,11 @@ export function Frame<T>({ view, children }: Props<T>) {
           <div className="space-y-5" aria-label="Caricamento dati" role="status">
             <Skeleton className="h-52" /><Skeleton className="h-80" />
           </div>
+        ) : query.error instanceof InvalidFilters ? (
+          <section className="panel error" role="alert">
+            <h2>{query.error.message}</h2>
+            <Link className="action" to={views[view].path}>Azzera filtri</Link>
+          </section>
         ) : query.isError ? (
           <section className="panel error" role="alert">
             <h2>Firefly non disponibile</h2>

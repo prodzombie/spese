@@ -48,3 +48,10 @@ it("hides previous figures on a failed refresh and recovers on retry", async () 
   expect(await screen.findByText("Saldo")).toBeVisible()
   expect(mock).toHaveBeenCalledTimes(3)
 })
+
+it("lets readers clear rejected filters", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ message: "Intervallo non valido" }, { status: 400 }))
+  mount()
+  expect(await screen.findByRole("alert")).toHaveTextContent("Intervallo non valido")
+  expect(screen.getByRole("link", { name: /Azzera filtri/ })).toHaveAttribute("href", "/")
+})
