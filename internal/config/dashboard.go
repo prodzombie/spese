@@ -1,0 +1,44 @@
+package config
+
+import (
+	"errors"
+	"net"
+	"os"
+	"strings"
+	"time"
+)
+
+type Dashboard struct {
+	Address        string
+	Location       *time.Location
+	Demo           bool
+	BaseURL, Token string
+}
+
+func DashboardFromEnv() (Dashboard, error) {
+	loc, err := time.LoadLocation(envOr("SPESE_TIMEZONE", "Europe/Rome"))
+	if err != nil {
+		return Dashboard{}, errors.New("invalid SPESE_TIMEZONE")
+	}
+	cfg := Dashboard{
+		Address:  net.JoinHostPort(envOr("SPESE_HOST", "127.0.0.1"), envOr("SPESE_PORT", "8080")),
+		Location: loc, Demo: truthy(os.Getenv("SPESE_DEMO")),
+	}
+	if cfg.Demo {
+		return cfg, nil
+	}
+	cfg.BaseURL = strings.TrimRight(strings.TrimSpace(os.Getenv("FIREFLY_BASE_URL")), "/")
+	path := strings.TrimSpace(os.Getenv("FIREFLY_TOKEN_FILE"))
+	if cfg.BaseURL == "" || path == "" {
+		return Dashboard{}, errors.New("set FIREFLY_BASE_URL and FIREFLY_TOKEN_FILE, or SPESE_DEMO=true")
+	}
+	secret, err := os.ReadFile(path)
+	if err != nil {
+		return Dashboard{}, errors.New("cannot read FIREFLY_TOKEN_FILE")
+	}
+	cfg.Token = strings.TrimSpace(string(secret))
+	if cfg.Token == "" || strings.ContainsAny(cfg.Token, " \t\r\n") {
+		return Dashboard{}, errors.New("invalid Firefly token file")
+	}
+	return cfg, nil
+}
