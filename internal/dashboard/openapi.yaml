@@ -148,7 +148,9 @@ components:
       properties:
         marginCents: { type: integer }
         typicalCents: { type: integer }
-        remainingCents: { type: integer }
+        remainingCents:
+          type: integer
+          description: Mediana dei tre importi residui dopo aver sottratto le spese escluse da ciascun mese.
         toDateCents: { type: integer }
         samples: { type: array, items: { $ref: '#/components/schemas/Sample' } }
     Sample:
@@ -157,7 +159,14 @@ components:
       properties:
         month: { type: string }
         toDateCents: { type: integer }
-        remainingCents: { type: integer }
+        remainingCents:
+          type: integer
+          description: Uscite effettive dopo il giorno di confronto, incluse le spese eccezionali.
+        excludedCents:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Parte delle uscite residue esclusa dalla stima perché eccezionale e senza pagamenti simili in altri mesi.
     Total:
       type: object
       required: [id, name, cents, count]

@@ -38,6 +38,7 @@ type Sample struct {
 	Month          string `json:"month"`
 	ToDateCents    int64  `json:"toDateCents"`
 	RemainingCents int64  `json:"remainingCents"`
+	ExcludedCents  int64  `json:"excludedCents,omitempty"`
 }
 
 type Estimate struct {
@@ -105,7 +106,11 @@ func Forecast(months []Month) *Estimate {
 				projected[i] += row.Cents
 			}
 		}
-		e.Samples[i] = Sample{Month: m.Through.Format("2006-01"), ToDateCents: before[i], RemainingCents: full[i] - before[i]}
+		remaining := full[i] - before[i]
+		e.Samples[i] = Sample{
+			Month: m.Through.Format("2006-01"), ToDateCents: before[i],
+			RemainingCents: remaining, ExcludedCents: remaining - projected[i],
+		}
 	}
 	e.ToDateCents = median(before)
 	e.RemainingCents = median(projected)

@@ -111,6 +111,44 @@ func TestSpending(t *testing.T) {
 	}
 }
 
+type oneOffSource struct{ stubSource }
+
+func (*oneOffSource) Transactions(_ context.Context, m time.Time) ([]finance.Transaction, error) {
+	expense := func(day int, cents int64) finance.Transaction {
+		return finance.Transaction{
+			Date: m.AddDate(0, 0, day-1).Format(time.DateOnly),
+			Kind: "withdrawal", Currency: "EUR", Cents: cents,
+		}
+	}
+	rows := []finance.Transaction{expense(5, 1000), expense(10, 2000), expense(21, 3000)}
+	if m.Month() == time.October {
+		rows = append(rows, expense(17, 100000), expense(18, 200000), expense(29, 300000))
+	}
+	return rows, nil
+}
+
+func TestForecastExclusions(t *testing.T) {
+	h := testAPI(t, new(oneOffSource))
+	for _, path := range []string{"overview", "spending"} {
+		var reply struct {
+			Data struct {
+				Forecast struct {
+					Samples []struct {
+						Month                         string
+						RemainingCents, ExcludedCents int64
+					}
+				}
+			}
+		}
+		fetch(t, h, path, &reply)
+		samples := reply.Data.Forecast.Samples
+		if len(samples) != 3 || samples[0].Month != "2025-10" || samples[0].RemainingCents != 503000 ||
+			samples[0].ExcludedCents != 500000 || samples[1].ExcludedCents != 0 || samples[2].ExcludedCents != 0 {
+			t.Errorf("%s: %+v", path, samples)
+		}
+	}
+}
+
 func TestWealth(t *testing.T) {
 	h := testAPI(t, new(sampleSource))
 	for _, tc := range []struct {
