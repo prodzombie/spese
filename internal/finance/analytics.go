@@ -60,6 +60,13 @@ func (r Transaction) day() int {
 
 func (r Transaction) expense() bool { return r.Kind == "withdrawal" && r.Currency == "EUR" }
 
+func (m Month) comparisonDay() int {
+	if m.Through.AddDate(0, 0, 1).Day() == 1 {
+		return 31
+	}
+	return m.Through.Day()
+}
+
 // Forecast uses only money already received. The median of the remainders
 // avoids subtracting two medians that may describe different months.
 func Forecast(months []Month) *Estimate {
@@ -77,7 +84,7 @@ func Forecast(months []Month) *Estimate {
 		}
 		full[i] = f.ExpenseCents
 		for _, row := range m.Rows {
-			if row.expense() && row.day() <= today.Through.Day() {
+			if row.expense() && row.day() <= today.comparisonDay() {
 				before[i] += row.Cents
 			}
 		}

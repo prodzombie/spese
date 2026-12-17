@@ -68,3 +68,19 @@ func TestMonthEndMargin(t *testing.T) {
 		t.Error("missing month")
 	}
 }
+
+func TestLeapDay(t *testing.T) {
+	months := []Month{
+		period(2023, 11, 30, entry("withdrawal", 2100)),
+		period(2023, 12, 31, entry("withdrawal", 5000)),
+		period(2024, 1, 31, entry("withdrawal", 4000)),
+		period(2024, 2, 28, entry("withdrawal", 2999)),
+	}
+	if e := Forecast(months); e.RemainingCents != 4000 {
+		t.Errorf("February 28: %+v", e)
+	}
+	months[3].Through = months[3].Through.AddDate(0, 0, 1)
+	if e := Forecast(months); e.RemainingCents != 0 || e.ToDateCents != 4000 || e.MarginCents != -2999 {
+		t.Errorf("February 29: %+v", e)
+	}
+}
