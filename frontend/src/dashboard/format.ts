@@ -19,3 +19,7 @@ export function axis(cents: number) {
 export function through(month: string, day: number) {
   return `/movimenti?from=${month}-01&to=${month}-${String(day).padStart(2, "0")}&kind=withdrawal`
 }
+
+export function dateName(date: string) {
+  return new Date(date + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" })
+}
