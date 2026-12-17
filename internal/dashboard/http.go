@@ -34,15 +34,19 @@ func (d dataset) excludedCurrencies() []string {
 	return slices.Sorted(maps.Keys(codes))
 }
 
-func (d dataset) overview() any {
-	last := d.months[len(d.months)-1]
+func (d dataset) balances() []*finance.Balance {
 	balances := make([]*finance.Balance, len(d.months))
 	for i, m := range d.months {
 		balances[i] = m.Balance()
 	}
+	return balances
+}
+
+func (d dataset) overview() any {
+	last := d.months[len(d.months)-1]
 	return map[string]any{
 		"flow": last.Flow(), "forecast": finance.Forecast(d.months), "daily": finance.Daily(d.months),
-		"categories": finance.Categories(d.months, d.categories), "balances": balances,
+		"categories": finance.Categories(d.months, d.categories), "balances": d.balances(),
 	}
 }
 
@@ -52,6 +56,10 @@ func (d dataset) flows() []finance.Flow {
 		flows[i] = m.Flow()
 	}
 	return flows
+}
+
+func (d dataset) wealth() any {
+	return map[string]any{"balances": d.balances(), "flows": d.flows()[1:]}
 }
 
 func (d dataset) spending() any {
@@ -85,6 +93,14 @@ func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 		switch req.PathValue("view") {
 		case "overview":
 			months, balances, render = 4, true, dataset.overview
+		case "wealth":
+			months, balances, render = 13, true, dataset.wealth
+			switch q.Get("months") {
+			case "3":
+				months = 4
+			case "6":
+				months = 7
+			}
 		case "spending":
 			months, render = 12, dataset.spending
 		default:

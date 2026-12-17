@@ -109,3 +109,25 @@ func TestSpending(t *testing.T) {
 		t.Errorf("spending: %+v", d)
 	}
 }
+
+func TestWealth(t *testing.T) {
+	h := testAPI(t, new(sampleSource))
+	for _, tc := range []struct {
+		q, start string
+		count    int
+	}{
+		{"", "2025-01-31", 12}, {"?months=3", "2025-10-31", 3}, {"?month=2025-09&months=6", "2025-03-31", 6},
+	} {
+		var result struct {
+			Data struct {
+				Flows    []finance.Flow
+				Balances []*finance.Balance
+			}
+		}
+		fetch(t, h, "wealth"+tc.q, &result)
+		d := result.Data
+		if len(d.Flows) != tc.count || len(d.Balances) != tc.count+1 || d.Balances[0].AsOf != tc.start || d.Balances[1].AsOf[:7] != d.Flows[0].Month {
+			t.Fatalf("wealth: %+v", d)
+		}
+	}
+}
