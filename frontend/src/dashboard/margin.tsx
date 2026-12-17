@@ -11,7 +11,7 @@ export interface Estimate {
   remainingCents: number
   typicalCents: number
   toDateCents: number
-  samples: { month: string; toDateCents: number; remainingCents: number }[]
+  samples: { month: string; toDateCents: number; remainingCents: number; excludedCents?: number }[]
 }
 
 interface Props {
@@ -23,6 +23,7 @@ interface Props {
 
 export function Margin({ forecast, savings, asOf, today }: Props) {
   const closed = asOf < today || asOf === monthBounds(asOf.slice(0, 7)).to
+  const day = Number(asOf.slice(8))
   const estimate = !closed && forecast
   return (
     <section className="margin-card">
@@ -42,25 +43,34 @@ export function Margin({ forecast, savings, asOf, today }: Props) {
               <SheetTitle>Stima di fine mese</SheetTitle>
               <SheetDescription>Dal risparmio di oggi sottraiamo le spese previste da domani. Contiamo solo le entrate già ricevute.</SheetDescription>
             </SheetHeader>
-            <div className="space-y-6 p-5">
+            <div className="space-y-5 p-5">
               <dl className="figures">
                 <div><dt>Risparmio finora</dt><dd>{signed(savings)}</dd></div>
                 <div><dt>Spese residue</dt><dd>−{formatCents(estimate.remainingCents)}</dd></div>
                 <div><dt>Margine previsto</dt><dd>{signed(estimate.marginCents)}</dd></div>
               </dl>
-              <h3>Quanto hai speso dopo il {asOf.slice(8)}</h3>
-              <p>Usiamo la mediana dei tre mesi precedenti. È il valore centrale una volta ordinati gli importi. Una spesa eccezionale in un solo mese incide meno sulla stima.</p>
+              <div>
+                <h3>Spese considerate dopo il {day}</h3>
+                <p className="muted">Usiamo la mediana, cioè il valore centrale dei tre importi. Escludiamo le spese insolitamente alte, salvo pagamenti simili allo stesso destinatario in mesi diversi.</p>
+              </div>
               <div className="divide-y">
                 {estimate.samples.map(s => {
-                  const from = s.month + "-" + String(Number(asOf.slice(8)) + 1).padStart(2, "0")
+                  const from = s.month + "-" + String(day + 1).padStart(2, "0")
                   const to = monthBounds(s.month).to
-                  const label = <><span>{monthName(s.month)}</span><strong>{formatCents(s.remainingCents)}</strong></>
+                  const excluded = s.excludedCents ?? 0
+                  const label = <>
+                    <span>
+                      {monthName(s.month)}
+                      {excluded > 0 && <small>Totale {formatCents(s.remainingCents)}<br />Esclusi {formatCents(excluded)}</small>}
+                    </span>
+                    <strong>{formatCents(s.remainingCents - excluded)}</strong>
+                  </>
                   return from <= to
                     ? <Link className="list-row" key={s.month} to={`/movimenti?from=${from}&to=${to}&kind=withdrawal`}>{label}<ArrowUpRight size={16} /></Link>
                     : <div className="list-row" key={s.month}>{label}</div>
                 })}
               </div>
-              <p className="muted">La stima si basa sulle tue abitudini. Scadenze future e spese impreviste possono cambiare il risultato.</p>
+              <p className="muted">Tocca un mese per vedere tutte le uscite. La stima può tralasciare spese poco frequenti, come una bolletta trimestrale.</p>
             </div>
           </SheetContent>
         </Sheet>
