@@ -1,6 +1,15 @@
 // Package finance describes the read-only, normalized Firefly data used by Spese.
 package finance
 
+import "time"
+
+// Month holds a calendar month of journals and balances as of Through.
+type Month struct{
+ Through time.Time
+ Rows []Transaction
+ Accounts []Account
+}
+
 type Transaction struct {
 	ID            string `json:"id"`
 	GroupID       string `json:"groupId"`

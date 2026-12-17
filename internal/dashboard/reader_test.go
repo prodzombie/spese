@@ -1,0 +1,65 @@
+package dashboard
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/prodzombie/shored/fakeclock"
+
+	"spese/internal/finance"
+)
+
+type stubSource struct {
+	transactions, accounts, categories atomic.Int32
+}
+
+func (s *stubSource) Transactions(_ context.Context, m time.Time) ([]finance.Transaction, error) {
+	s.transactions.Add(1)
+	return []finance.Transaction{{ID: m.Format("2006-01"), Date: m.Format(time.DateOnly), CategoryID: "12"}}, nil
+}
+
+func (s *stubSource) Accounts(_ context.Context, date time.Time) ([]finance.Account, error) {
+	s.accounts.Add(1)
+	return []finance.Account{{ID: date.Format(time.DateOnly)}}, nil
+}
+
+func (s *stubSource) Categories(context.Context) (map[string]string, error) {
+	s.categories.Add(1)
+	return map[string]string{"12": "Casa"}, nil
+}
+
+func TestOverlappingRanges(t *testing.T) {
+	start := time.Date(2026, 1, 16, 12, 30, 0, 0, time.UTC)
+	clock := fakeclock.New(start)
+	source := new(stubSource)
+	reader := New(source, clock)
+	read := func(n int, balances, refresh bool) dataset {
+		d, err := reader.read(t.Context(), start, n, balances, refresh)
+		if err != nil || len(d.months) != n || d.categories["12"] != "Casa" || d.stale {
+			t.Fatalf("dataset: %+v, %v", d, err)
+		}
+		return d
+	}
+	first := read(3, true, false)
+	if first.months[0].Rows[0].ID != "2025-11" || first.months[1].Accounts[0].ID != "2025-12-31" || first.months[2].Accounts[0].ID != "2026-01-16" || !first.updatedAt.Equal(start) {
+		t.Fatalf("first: %+v", first)
+	}
+	read(4, false, false)
+	check := func(wantTx, wantAcct, wantCat int32) {
+		t.Helper()
+		if source.transactions.Load() != wantTx || source.accounts.Load() != wantAcct || source.categories.Load() != wantCat {
+			t.Fatalf("calls: %d / %d / %d", source.transactions.Load(), source.accounts.Load(), source.categories.Load())
+		}
+	}
+	check(4, 3, 1)
+	clock.Advance(6 * time.Minute)
+	next := read(3, true, false)
+	check(5, 4, 1)
+	if !next.updatedAt.Equal(clock.Now()) {
+		t.Errorf("last update: %v", next.updatedAt)
+	}
+	read(3, true, true)
+	check(8, 7, 2)
+}
