@@ -78,3 +78,31 @@ func TestStaleWindows(t *testing.T) {
 		})
 	}
 }
+
+func TestManualRefresh(t *testing.T) {
+	clock := fakeclock.New(time.Now())
+	c := newCache[int](clock)
+	value := 1
+	load := func(context.Context) (int, error) {
+		if value < 0 {
+			return value, context.DeadlineExceeded
+		}
+		return value, nil
+	}
+	read := func(want int, stale bool) {
+		t.Helper()
+		v, err := c.read(t.Context(), "2025-11", historical, load)
+		if err != nil || v.value != want || v.stale != stale {
+			t.Fatalf("got %+v, %v", v, err)
+		}
+	}
+	read(1, false)
+	value = -1
+	c.expire(t.Context(), "2025-11")
+	read(1, true)
+	read(1, true)
+	value = 2
+	c.expire(t.Context(), "2025-11")
+	read(2, false)
+	read(2, false)
+}

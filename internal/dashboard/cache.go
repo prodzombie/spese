@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"sync/atomic"
 	"time"
 
 	"github.com/prodzombie/shored"
@@ -16,9 +17,10 @@ var (
 )
 
 type snapshot[T any] struct {
-	value T
-	at    time.Time
-	stale bool
+	value       T
+	at          time.Time
+	stale       bool
+	invalidated *atomic.Bool
 }
 
 type cache[T any] struct {
@@ -33,8 +35,16 @@ func newCache[T any](clock shored.Clock) *cache[T] {
 func (c *cache[T]) read(ctx context.Context, key string, p policy, load func(context.Context) (T, error)) (snapshot[T], error) {
 	s, err := c.entries.GetOrLoad(ctx, key, func(ctx context.Context) (snapshot[T], error) {
 		v, err := load(ctx)
-		return snapshot[T]{value: v, at: c.now()}, err
+		return snapshot[T]{value: v, at: c.now(), invalidated: new(atomic.Bool)}, err
 	}, shored.WithTTL(p.ttl), shored.WithStaleIfError(p.maxAge, 30*time.Second))
-	s.stale = c.now().Sub(s.at) > p.ttl
+	s.stale = err == nil && (s.invalidated.Load() || c.now().Sub(s.at) > p.ttl)
 	return s, err
+}
+
+// Shored can serve a fallback during the retry window even before its original TTL.
+func (c *cache[T]) expire(ctx context.Context, key string) {
+	if s, ok, _ := c.entries.Get(ctx, key); ok {
+		s.invalidated.Store(true)
+		_ = c.entries.Expire(ctx, key)
+	}
 }
