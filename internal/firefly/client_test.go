@@ -53,3 +53,34 @@ func TestSplitPages(t *testing.T) {
 		t.Fatalf("rows: %+v", rows)
 	}
 }
+
+func TestIncompletePages(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"api error", 503, `{"data":[],"meta":{"pagination":{"current_page":2,"total_pages":2}},"private":"test"}`},
+		{"invalid json", 200, `{"data":[]`},
+		{"missing pagination", 200, `{"data":[]}`},
+		{"missing data", 200, `{"meta":{"pagination":{"current_page":2,"total_pages":2}}}`},
+		{"duplicate page", 200, `{"data":[],"meta":{"pagination":{"current_page":1,"total_pages":2}}}`},
+		{"missing journal", 200, `{"data":[{"id":"7","attributes":{}}],"meta":{"pagination":{"current_page":2,"total_pages":2}}}`},
+		{"missing journal ID", 200, `{"data":[{"id":"7","attributes":{"transactions":[{"amount":"5"}]}}],"meta":{"pagination":{"current_page":2,"total_pages":2}}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Get("page") == "1" {
+					fmt.Fprint(w, `{"data":[{"id":"1","attributes":{"transactions":[{"transaction_journal_id":"2","type":"withdrawal","date":"2026-03-01T10:00:00Z","amount":"2","currency_code":"EUR"}]}}],"meta":{"pagination":{"current_page":1,"total_pages":2}}}`)
+					return
+				}
+				w.WriteHeader(tc.status)
+				fmt.Fprint(w, tc.body)
+			})
+			rows, err := c.Transactions(t.Context(), time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+			if err == nil || rows != nil {
+				t.Errorf("want error, got %+v, %v", rows, err)
+			}
+		})
+	}
+}

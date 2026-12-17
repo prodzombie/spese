@@ -57,11 +57,18 @@ func readAll[T any](ctx context.Context, c *Client, path string, q url.Values) (
 		if err != nil {
 			return nil, err
 		}
+		if res.StatusCode != http.StatusOK {
+			res.Body.Close()
+			return nil, fmt.Errorf("firefly %s: HTTP %d", path, res.StatusCode)
+		}
 		var p page[T]
 		err = json.NewDecoder(res.Body).Decode(&p)
 		res.Body.Close()
 		if err != nil {
 			return nil, err
+		}
+		if p.Data == nil || p.Meta.Pagination.Current != n || p.Meta.Pagination.Total < n {
+			return nil, fmt.Errorf("firefly %s: incomplete page", path)
 		}
 		rows = append(rows, p.Data...)
 		if n >= p.Meta.Pagination.Total {
@@ -97,7 +104,13 @@ func (c *Client) Transactions(ctx context.Context, month time.Time) ([]finance.T
 	seen := make(map[string]bool)
 	var rows []finance.Transaction
 	for _, g := range groups {
+		if g.ID == "" || len(g.Attributes.Transactions) == 0 {
+			return nil, fmt.Errorf("firefly: incomplete group")
+		}
 		for _, j := range g.Attributes.Transactions {
+			if j.ID == "" || j.Type == "" || j.Date.IsZero() || j.Currency == "" {
+				return nil, fmt.Errorf("firefly: incomplete journal")
+			}
 			if seen[j.ID] {
 				continue
 			}
