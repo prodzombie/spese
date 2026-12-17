@@ -67,3 +67,31 @@ func TestRecurringWithdrawal(t *testing.T) {
 		}
 	}
 }
+
+func TestMarginExcludesLargeOneOffs(t *testing.T) {
+	months := []Month{
+		period(2026, 9, 30, payment("2026-09-20", 80000, "bank"), entry("withdrawal", 3000),
+			payment("2026-09-25", 500000, "venue")),
+		period(2026, 10, 31, payment("2026-10-20", 80000, "bank"), entry("withdrawal", 4000),
+			payment("2026-10-25", 800000, "bank")),
+		period(2026, 11, 30, payment("2026-11-20", 80000, "bank"), entry("withdrawal", 5000)),
+		period(2026, 12, 17, entry("deposit", 300000), payment("2026-12-17", 150000, "shop")),
+	}
+	// Earlier purchases establish usual amounts even late in the month.
+	for i := range months[:3] {
+		m := &months[i]
+		for _, cents := range []int64{1000, 2000, 3000, 4000} {
+			m.Rows = append(m.Rows, payment(m.Through.Format("2006-01")+"-17", cents, "market"))
+		}
+	}
+
+	got := Forecast(months)
+	// Actual savings of €1,500 minus the median of €830, €840 and €850.
+	if got == nil || got.RemainingCents != 84000 || got.MarginCents != 66000 {
+		t.Fatalf("forecast: %+v", got)
+	}
+	if got.ToDateCents != 10000 || got.TypicalCents != 593000 ||
+		got.Samples[0].RemainingCents != 583000 || got.Samples[1].RemainingCents != 884000 {
+		t.Errorf("historical spending changed: %+v", got)
+	}
+}

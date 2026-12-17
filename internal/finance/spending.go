@@ -63,7 +63,7 @@ func Categories(months []Month, names map[string]string) []Category {
 			}
 		}
 	}
-	compare := Forecast(months) != nil
+	compare := comparisonHistory(months) != nil
 	result := make([]Category, 0, len(totals))
 	for id, c := range totals {
 		for i, v := range c.History {

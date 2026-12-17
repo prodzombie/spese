@@ -67,32 +67,48 @@ func (m Month) comparisonDay() int {
 	return m.Through.Day()
 }
 
-// Forecast uses only money already received. The median of the remainders
-// avoids subtracting two medians that may describe different months.
-func Forecast(months []Month) *Estimate {
+func comparisonHistory(months []Month) []Month {
 	if len(months) < 4 {
 		return nil
 	}
-	window := months[len(months)-4:]
-	today := window[3]
-	var e Estimate
-	var before, after, full [3]int64
-	for i, m := range window[:3] {
+	history := months[len(months)-4 : len(months)-1]
+	for _, m := range history {
 		f := m.Flow()
 		if f.IncomeCents == 0 && f.ExpenseCents == 0 {
 			return nil
 		}
-		full[i] = f.ExpenseCents
+	}
+	return history
+}
+
+// Forecast uses only money already received. Filter each remainder before
+// taking its median, keeping the historical totals and today's savings intact.
+func Forecast(months []Month) *Estimate {
+	history := comparisonHistory(months)
+	if history == nil {
+		return nil
+	}
+	today := months[len(months)-1]
+	day := today.comparisonDay()
+	threshold := outlierThreshold(history)
+	var e Estimate
+	var before, projected, full [3]int64
+	for i, m := range history {
 		for _, row := range m.Rows {
-			if row.expense() && row.day() <= today.comparisonDay() {
+			if !row.expense() {
+				continue
+			}
+			full[i] += row.Cents
+			if row.day() <= day {
 				before[i] += row.Cents
+			} else if row.Cents <= threshold || row.recurs(history, i) {
+				projected[i] += row.Cents
 			}
 		}
-		after[i] = full[i] - before[i]
-		e.Samples[i] = Sample{Month: f.Month, ToDateCents: before[i], RemainingCents: after[i]}
+		e.Samples[i] = Sample{Month: m.Through.Format("2006-01"), ToDateCents: before[i], RemainingCents: full[i] - before[i]}
 	}
 	e.ToDateCents = median(before)
-	e.RemainingCents = median(after)
+	e.RemainingCents = median(projected)
 	e.TypicalCents = median(full)
 	e.MarginCents = today.Flow().SavingsCents - e.RemainingCents
 	return &e
@@ -122,12 +138,10 @@ func Daily(months []Month) []Point {
 	days := m.Through.AddDate(0, 1, -m.Through.Day()).Day()
 	points := make([]Point, days)
 	actual := cumulative(m)
-	compare := Forecast(months) != nil
+	history := comparisonHistory(months)
 	var past [3][32]int64
-	if compare {
-		for i, month := range months[len(months)-4 : len(months)-1] {
-			past[i] = cumulative(month)
-		}
+	for i, month := range history {
+		past[i] = cumulative(month)
 	}
 	for i := range points {
 		day := i + 1
@@ -135,7 +149,7 @@ func Daily(months []Month) []Point {
 		if day <= m.Through.Day() {
 			points[i].SpentCents = &actual[day]
 		}
-		if compare {
+		if history != nil {
 			if day == days {
 				day = 31
 			}
