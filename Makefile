@@ -1,9 +1,8 @@
 APP_NAME := spese
 PKG := ./...
 BIN := bin/$(APP_NAME)
-WORKER_BIN := bin/$(APP_NAME)-worker
 
-.PHONY: all help setup tidy fmt vet lint test test-go test-frontend test-e2e frontend-install frontend-build build run run-demo run-local run-worker run-worker-local run-e2e smoke-local clean dev nix-build nix-docker
+.PHONY: all help setup tidy fmt vet lint test test-go test-frontend test-e2e frontend-install frontend-build build run run-demo run-e2e clean dev nix-build nix-docker
 
 all: help
 
@@ -25,10 +24,6 @@ help: ## Show this help message
 	@echo "Run:"
 	@echo "  run            Run application locally"
 	@echo "  run-demo       Serve twelve months of example data"
-	@echo "  run-local      Run web app with Rabbit sheet-sync publisher"
-	@echo "  run-worker     Run Rabbit sheet-sync worker"
-	@echo "  run-worker-local Run worker mirroring to tmp/local-sheet.json"
-	@echo "  smoke-local    Smoke-test local worker output"
 	@echo ""
 	@echo "Code quality:"
 	@echo "  fmt            Format Go code"
@@ -84,8 +79,6 @@ frontend-build:
 build: frontend-build
 	mkdir -p bin
 	go build -ldflags='-s -w' -o $(BIN) ./cmd/spese
-	go build -ldflags='-s -w' -o $(WORKER_BIN) ./cmd/spese-worker
-	go build -ldflags='-s -w' -o bin/spese-migrate ./cmd/spese-migrate
 
 run:
 	go run ./cmd/spese
@@ -95,20 +88,6 @@ run-demo:
 
 run-e2e:
 	SPESE_HOST=127.0.0.1 SPESE_PORT=8085 SPESE_DEMO=true go run ./cmd/spese
-
-run-local:
-	mkdir -p tmp
-	SPESE_DB_PATH=$${SPESE_DB_PATH:-tmp/spese-local.db} SPESE_SHEET_MIRROR_BACKEND=local SPESE_LOCAL_SHEET_PATH=$${SPESE_LOCAL_SHEET_PATH:-tmp/local-sheet.json} SPESE_RABBITMQ_URL=$${SPESE_RABBITMQ_URL:-amqp://guest:guest@localhost:5672/} go run ./cmd/spese
-
-run-worker:
-	go run ./cmd/spese-worker
-
-run-worker-local:
-	mkdir -p tmp
-	SPESE_DB_PATH=$${SPESE_DB_PATH:-tmp/spese-local.db} SPESE_SHEET_MIRROR_BACKEND=local SPESE_LOCAL_SHEET_PATH=$${SPESE_LOCAL_SHEET_PATH:-tmp/local-sheet.json} SPESE_RABBITMQ_URL=$${SPESE_RABBITMQ_URL:-amqp://guest:guest@localhost:5672/} go run ./cmd/spese-worker
-
-smoke-local:
-	SPESE_SHEET_MIRROR_BACKEND=local SPESE_LOCAL_SHEET_PATH=$${SPESE_LOCAL_SHEET_PATH:-tmp/local-sheet.json} SPESE_RABBITMQ_URL=$${SPESE_RABBITMQ_URL:-amqp://guest:guest@localhost:5672/} scripts/smoke.sh
 
 clean:
 	rm -rf bin result result-*
