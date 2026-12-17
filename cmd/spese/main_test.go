@@ -92,3 +92,37 @@ func TestBrowserURL(t *testing.T) {
 		}
 	}
 }
+
+func TestServeIdentity(t *testing.T) {
+	t.Setenv("SPESE_DEMO", "1")
+	t.Setenv("SPESE_TAILSCALE_USER", "owner@example.org")
+	t.Setenv("SPESE_HOST", "0.0.0.0")
+	if _, err := config.DashboardFromEnv(); err == nil {
+		t.Error("trusting identity headers on a public listener")
+	}
+	t.Setenv("SPESE_HOST", "127.0.0.1")
+	cfg, err := config.DashboardFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, closeApp, err := application(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeApp()
+	for _, path := range []string{"/", "/api/v1/dashboard/overview"} {
+		for _, user := range []string{"", "another@example.org", "owner@example.org"} {
+			req := httptest.NewRequest("GET", path, nil)
+			req.Header.Set("Tailscale-User-Login", user)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, req)
+			want := http.StatusForbidden
+			if user == "owner@example.org" {
+				want = http.StatusOK
+			}
+			if w.Code != want {
+				t.Errorf("%s, user %q: got %d, want %d", path, user, w.Code, want)
+			}
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 )
 
 type Dashboard struct {
+	TailscaleUser             string
 	Address                   string
 	Location                  *time.Location
 	Demo                      bool
@@ -21,9 +22,15 @@ func DashboardFromEnv() (Dashboard, error) {
 	if err != nil {
 		return Dashboard{}, errors.New("invalid SPESE_TIMEZONE")
 	}
+	host := envOr("SPESE_HOST", "127.0.0.1")
+	user := strings.TrimSpace(os.Getenv("SPESE_TAILSCALE_USER"))
+	if user != "" && !net.ParseIP(host).IsLoopback() {
+		return Dashboard{}, errors.New("SPESE_TAILSCALE_USER requires a loopback SPESE_HOST")
+	}
 	cfg := Dashboard{
-		Address:  net.JoinHostPort(envOr("SPESE_HOST", "127.0.0.1"), envOr("SPESE_PORT", "8080")),
-		Location: loc, Demo: truthy(os.Getenv("SPESE_DEMO")),
+		TailscaleUser: user,
+		Address:       net.JoinHostPort(host, envOr("SPESE_PORT", "8080")),
+		Location:      loc, Demo: truthy(os.Getenv("SPESE_DEMO")),
 	}
 	if cfg.Demo {
 		return cfg, nil

@@ -7,7 +7,7 @@ import (
 )
 
 func TestDashboardSettings(t *testing.T) {
-	for _, key := range []string{"SPESE_HOST", "SPESE_PORT", "SPESE_DEMO", "SPESE_TIMEZONE", "FIREFLY_BASE_URL", "FIREFLY_TOKEN_FILE"} {
+	for _, key := range []string{"SPESE_HOST", "SPESE_PORT", "SPESE_TAILSCALE_USER", "FIREFLY_PUBLIC_URL", "SPESE_DEMO", "SPESE_TIMEZONE", "FIREFLY_BASE_URL", "FIREFLY_TOKEN_FILE"} {
 		t.Setenv(key, "")
 	}
 	if _, err := DashboardFromEnv(); err == nil {

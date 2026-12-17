@@ -89,7 +89,19 @@ func application(cfg config.Dashboard) (http.Handler, func(), error) {
 	}
 	mux.Handle("/api/", reader.Handler(cfg.Location, cfg.PublicURL))
 	mux.Handle("/", frontend)
-	return securityHeaders(mux), reader.Close, nil
+	var handler http.Handler = mux
+	if cfg.TailscaleUser != "" {
+		// Serve removes client-supplied identity headers before proxying to loopback.
+		handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			users := r.Header.Values("Tailscale-User-Login")
+			if len(users) != 1 || users[0] != cfg.TailscaleUser {
+				http.Error(w, "Accesso negato", http.StatusForbidden)
+				return
+			}
+			mux.ServeHTTP(w, r)
+		})
+	}
+	return securityHeaders(handler), reader.Close, nil
 }
 
 func securityHeaders(next http.Handler) http.Handler {
