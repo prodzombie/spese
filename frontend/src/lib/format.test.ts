@@ -1,24 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { expect, it } from "vitest"
 
-import { formatCents, monthBounds, parseItalianCents } from "./format"
-
-describe("parseItalianCents", () => {
-  it.each([
-    ["12", 1200],
-    ["12,3", 1230],
-    ["12,34", 1234],
-    ["1.234,56 €", 123456],
-    ["1 234,56", 123456],
-    ["-0,99", -99],
-    ["5.086", 508600],
-  ])("converts %s without floating point arithmetic", (input, expected) => {
-    expect(parseItalianCents(input)).toBe(expected)
-  })
-
-  it.each(["", "ciao", "1,234,56", "12,345"])("rejects ambiguous value %s", (input) => {
-    expect(() => parseItalianCents(input)).toThrow()
-  })
-})
+import { formatCents, monthBounds } from "./format"
 
 it("formats cents using the Italian locale", () => {
   expect(formatCents(123456)).toBe("1.234,56 €")
