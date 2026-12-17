@@ -33,10 +33,14 @@ func newCache[T any](clock shored.Clock) *cache[T] {
 }
 
 func (c *cache[T]) read(ctx context.Context, key string, p policy, load func(context.Context) (T, error)) (snapshot[T], error) {
+	var refresh float64
+	if p == current {
+		refresh = 0.8
+	}
 	s, err := c.entries.GetOrLoad(ctx, key, func(ctx context.Context) (snapshot[T], error) {
 		v, err := load(ctx)
 		return snapshot[T]{value: v, at: c.now(), invalidated: new(atomic.Bool)}, err
-	}, shored.WithTTL(p.ttl), shored.WithFallbackAfter(1500*time.Millisecond), shored.WithStaleIfError(p.maxAge, 30*time.Second))
+	}, shored.WithTTL(p.ttl), shored.WithRefreshAfter(refresh), shored.WithFallbackAfter(1500*time.Millisecond), shored.WithStaleIfError(p.maxAge, 30*time.Second))
 	s.stale = err == nil && (s.invalidated.Load() || c.now().Sub(s.at) > p.ttl)
 	return s, err
 }

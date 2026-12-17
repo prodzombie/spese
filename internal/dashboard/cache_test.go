@@ -145,3 +145,30 @@ func TestSlowRead(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+func TestRefreshBeforeExpiry(t *testing.T) {
+	start := time.Now()
+	clock := fakeclock.New(start)
+	c := newCache[int](clock)
+	loaded := make(chan int, 2)
+	load := func(context.Context) (int, error) {
+		if clock.Now() == start {
+			return 1, nil
+		}
+		loaded <- 2
+		return 2, nil
+	}
+	if _, err := c.read(t.Context(), "today", current, load); err != nil {
+		t.Fatal(err)
+	}
+	clock.Advance(4*time.Minute + time.Second)
+	v, err := c.read(t.Context(), "today", current, load)
+	if err != nil || v.value != 1 || v.stale {
+		t.Fatalf("expected fresh value: %+v %v", v, err)
+	}
+	select {
+	case <-loaded:
+	case <-time.After(time.Second):
+		t.Error("expected background refresh")
+	}
+}
