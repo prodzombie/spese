@@ -3,7 +3,7 @@ APP_NAME := spese
 PKG := ./...
 BIN := bin/$(APP_NAME)
 
-.PHONY: all help setup tidy fmt vet lint test test-go test-frontend test-e2e frontend-install frontend-build build linux run run-demo run-e2e clean dev nix-build nix-docker
+.PHONY: all help setup tidy fmt vet lint test test-go test-frontend test-e2e frontend-install frontend-build build linux run run-demo run-e2e smoke-local clean dev nix-build nix-docker
 
 all: help
 
@@ -94,6 +94,9 @@ run-demo:
 
 run-e2e:
 	SPESE_HOST=127.0.0.1 SPESE_PORT=8085 SPESE_DEMO=true go run ./cmd/spese
+
+smoke-local:
+	scripts/smoke.sh
 
 clean:
 	rm -rf bin result result-*
