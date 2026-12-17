@@ -124,3 +124,23 @@ func TestBoundedHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestShutdown(t *testing.T) {
+	start := time.Now()
+	s := &gatedSource{started: make(chan struct{}, 1), release: make(chan struct{})}
+	r := New(s, fakeclock.New(start))
+	result := make(chan error, 1)
+	go func() { _, err := r.read(t.Context(), start, 1, true, false); result <- err }()
+	<-s.started
+	r.Close()
+	if err := <-result; err == nil {
+		t.Error("expected canceled load")
+	}
+	for _, done := range []<-chan struct{}{r.categories.entries.Done(), r.transactions.entries.Done(), r.accounts.entries.Done()} {
+		select {
+		case <-done:
+		default:
+			t.Error("still running")
+		}
+	}
+}

@@ -133,3 +133,12 @@ func (r *Reader) month(ctx context.Context, first, through time.Time, balances, 
 	}
 	return m, at, tx.stale || accounts.stale, err
 }
+
+func (r *Reader) Close() {
+	r.transactions.entries.Close()
+	r.accounts.entries.Close()
+	r.categories.entries.Close()
+	<-r.transactions.entries.Done()
+	<-r.accounts.entries.Done()
+	<-r.categories.entries.Done()
+}
