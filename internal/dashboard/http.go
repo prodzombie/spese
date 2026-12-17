@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"cmp"
+	_ "embed"
 	"encoding/json"
 	"maps"
 	"net/http"
@@ -10,6 +11,9 @@ import (
 
 	"spese/internal/finance"
 )
+
+//go:embed openapi.yaml
+var contract []byte
 
 type metadata struct {
 	AsOf               string    `json:"asOf"`
@@ -75,6 +79,10 @@ func (d dataset) spending() any {
 
 func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/openapi.yaml", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+		_, _ = w.Write(contract)
+	})
 	mux.HandleFunc("GET /api/v1/dashboard/{view}", func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -189,5 +190,20 @@ func TestUnavailable(t *testing.T) {
 	}
 	if w.Code != 503 || w.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(w.Body.Bytes(), &body) != nil || body.Message != "Firefly non disponibile" || body.Data != nil {
 		t.Errorf("%d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestReadContract(t *testing.T) {
+	h := testAPI(t, &sampleSource{})
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/openapi.yaml", nil))
+	doc := w.Body.String()
+	if w.Code != 200 || !strings.Contains(w.Header().Get("Content-Type"), "yaml") || strings.Contains(doc, "post:") {
+		t.Fatalf("missing read-only contract: %d", w.Code)
+	}
+	for _, view := range []string{"overview", "spending", "wealth", "transactions"} {
+		if !strings.Contains(doc, "/api/v1/dashboard/"+view+":") {
+			t.Error(view)
+		}
 	}
 }

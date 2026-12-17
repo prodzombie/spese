@@ -1,0 +1,254 @@
+openapi: 3.1.0
+info:
+  title: Spese
+  version: 1.0.0
+  description: |
+    Importi in centesimi di euro. Il mese predefinito termina oggi nel fuso del server.
+    refresh=1 richiede una nuova lettura. stale segnala il riuso dei dati precedenti.
+    Gli intervalli dei movimenti sono inclusivi e coprono al massimo dodici mesi di calendario.
+paths:
+  /api/v1/dashboard/overview:
+    get:
+      operationId: overview
+      summary: Riepilogo del mese
+      parameters:
+        - { $ref: '#/components/parameters/month' }
+        - { $ref: '#/components/parameters/refresh' }
+      responses:
+        '200':
+          description: Dati disponibili
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [meta, data]
+                properties:
+                  meta: { $ref: '#/components/schemas/Meta' }
+                  data: { $ref: '#/components/schemas/Overview' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/dashboard/spending:
+    get:
+      operationId: spending
+      summary: Andamento della spesa su 12 mesi
+      parameters:
+        - { $ref: '#/components/parameters/month' }
+        - { $ref: '#/components/parameters/refresh' }
+      responses:
+        '200':
+          description: Dati disponibili
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [meta, data]
+                properties:
+                  meta: { $ref: '#/components/schemas/Meta' }
+                  data: { $ref: '#/components/schemas/Spending' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/dashboard/wealth:
+    get:
+      operationId: wealth
+      summary: Saldi e risparmio per periodo
+      parameters:
+        - { $ref: '#/components/parameters/month' }
+        - { $ref: '#/components/parameters/refresh' }
+        - { name: months, in: query, schema: { type: integer, enum: [3, 6, 12], default: 12 } }
+      responses:
+        '200':
+          description: Dati disponibili
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [meta, data]
+                properties:
+                  meta: { $ref: '#/components/schemas/Meta' }
+                  data: { $ref: '#/components/schemas/Wealth' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/dashboard/transactions:
+    get:
+      operationId: transactions
+      summary: Movimenti filtrati, 30 per pagina e totali sull’intera selezione
+      parameters:
+        - { $ref: '#/components/parameters/month' }
+        - { $ref: '#/components/parameters/refresh' }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: kind, in: query, schema: { type: string, enum: [withdrawal, deposit, transfer, cashflow] } }
+        - { name: account, in: query, schema: { type: string } }
+        - { name: merchant, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string, description: ID Firefly oppure none per i movimenti senza categoria } }
+        - { name: journal, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        '200':
+          description: Dati disponibili
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [meta, data]
+                properties:
+                  meta: { $ref: '#/components/schemas/Meta' }
+                  data: { $ref: '#/components/schemas/Transactions' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  parameters:
+    month: { name: month, in: query, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+    refresh: { name: refresh, in: query, schema: { type: integer, enum: [1] } }
+  responses:
+    Invalid:
+      description: Filtri non validi
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: Firefly non disponibile e nessuna copia utilizzabile
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Labels:
+      type: object
+      additionalProperties: { type: string }
+    Meta:
+      type: object
+      required: [asOf, today, updatedAt, stale, fireflyUrl, excludedCurrencies]
+      properties:
+        asOf: { type: string, format: date }
+        today: { type: string, format: date }
+        updatedAt: { type: string, format: date-time }
+        stale: { type: boolean }
+        fireflyUrl: { type: string }
+        excludedCurrencies: { type: [array, 'null'], items: { type: string } }
+    Flow:
+      type: object
+      required: [month, incomeCents, expenseCents, savingsCents, rate]
+      properties:
+        month: { type: string }
+        incomeCents: { type: integer }
+        expenseCents: { type: integer }
+        savingsCents: { type: integer }
+        rate: { type: [number, 'null'] }
+    Point:
+      type: object
+      required: [day, spentCents, typicalCents]
+      properties:
+        day: { type: integer }
+        spentCents: { type: [integer, 'null'] }
+        typicalCents: { type: [integer, 'null'] }
+    Forecast:
+      type: [object, 'null']
+      required: [marginCents, typicalCents, remainingCents, toDateCents, samples]
+      properties:
+        marginCents: { type: integer }
+        typicalCents: { type: integer }
+        remainingCents: { type: integer }
+        toDateCents: { type: integer }
+        samples: { type: array, items: { $ref: '#/components/schemas/Sample' } }
+    Sample:
+      type: object
+      required: [month, toDateCents, remainingCents]
+      properties:
+        month: { type: string }
+        toDateCents: { type: integer }
+        remainingCents: { type: integer }
+    Total:
+      type: object
+      required: [id, name, cents, count]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        cents: { type: integer }
+        count: { type: integer }
+    Balance:
+      type: [object, 'null']
+      required: [asOf, netCents, assetsCents, liabilitiesCents, accounts]
+      properties:
+        asOf: { type: string, format: date }
+        netCents: { type: integer }
+        assetsCents: { type: integer }
+        liabilitiesCents: { type: integer }
+        accounts: { type: array, items: { $ref: '#/components/schemas/Account' } }
+    Account:
+      type: object
+      required: [id, name, currency, cents, liability]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        currency: { type: string }
+        cents: { type: integer }
+        liability: { type: boolean }
+    Transaction:
+      type: object
+      required: [id, groupId, date, kind, sourceId, source, destinationId, destination, categoryId, description, currency, cents]
+      properties:
+        id: { type: string }
+        groupId: { type: string }
+        date: { type: string, format: date }
+        kind: { type: string }
+        sourceId: { type: string }
+        source: { type: string }
+        destinationId: { type: string }
+        destination: { type: string }
+        categoryId: { type: string }
+        description: { type: string }
+        currency: { type: string }
+        cents: { type: integer }
+    Problem:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    Category:
+      type: object
+      required: [id, name, cents, count, typicalCents, history]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        cents: { type: integer }
+        count: { type: integer }
+        typicalCents: { type: [integer, 'null'] }
+        history: { type: array, items: { type: [integer, 'null'] } }
+    Overview:
+      type: object
+      required: [flow, forecast, daily, categories, balances]
+      properties:
+        flow: { $ref: '#/components/schemas/Flow' }
+        forecast: { $ref: '#/components/schemas/Forecast' }
+        daily: { type: array, items: { $ref: '#/components/schemas/Point' } }
+        categories: { type: array, items: { $ref: '#/components/schemas/Category' } }
+        balances: { type: array, items: { $ref: '#/components/schemas/Balance' } }
+    Spending:
+      type: object
+      required: [flows, forecast, daily, categories, merchants, largest]
+      properties:
+        flows: { type: array, items: { $ref: '#/components/schemas/Flow' } }
+        forecast: { $ref: '#/components/schemas/Forecast' }
+        daily: { type: array, items: { $ref: '#/components/schemas/Point' } }
+        categories: { type: array, items: { $ref: '#/components/schemas/Category' } }
+        merchants: { type: [array, 'null'], items: { $ref: '#/components/schemas/Total' } }
+        largest: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+    Wealth:
+      type: object
+      required: [flows, balances]
+      properties:
+        flows: { type: array, items: { $ref: '#/components/schemas/Flow' } }
+        balances: { type: array, items: { $ref: '#/components/schemas/Balance' } }
+    Transactions:
+      type: object
+      required: [page, pages, total, flow, rows, accounts, categories, merchants]
+      properties:
+        page: { type: integer }
+        pages: { type: integer }
+        total: { type: integer }
+        flow: { $ref: '#/components/schemas/Flow' }
+        rows: { type: array, items: { $ref: '#/components/schemas/Transaction' } }
+        accounts: { $ref: '#/components/schemas/Labels' }
+        categories: { $ref: '#/components/schemas/Labels' }
+        merchants: { $ref: '#/components/schemas/Labels' }
