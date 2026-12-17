@@ -20,3 +20,11 @@ func cents(raw string) (int64, error) {
 	}
 	return 0, errors.New("invalid euro amount")
 }
+
+// Preserve the currency so the dashboard can report exclusions without guessing rates.
+func euroAmount(currency, raw string) (int64, error) {
+	if currency != "EUR" {
+		return 0, nil
+	}
+	return cents(raw)
+}

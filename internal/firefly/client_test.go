@@ -102,3 +102,17 @@ func TestEndpoint(t *testing.T) {
 		t.Error("accepted redirect")
 	}
 }
+
+func TestMonthlyScope(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[{"id":"7","attributes":{"transactions":[
+  {"transaction_journal_id":"1","type":"withdrawal","date":"2026-03-31T23:00:00Z","amount":"5","currency_code":"EUR"},
+  {"transaction_journal_id":"2","type":"deposit","date":"2026-03-12T10:00:00Z","amount":"3.123","currency_code":"KWD"},
+  {"transaction_journal_id":"3","type":"transfer","date":"2026-03-13T10:00:00Z","amount":"4.90","currency_code":"EUR","foreign_currency_code":"USD","foreign_amount":"6.50"}
+  ]}}],"meta":{"pagination":{"current_page":1,"total_pages":1}}}`)
+	})
+	got, err := c.Transactions(t.Context(), time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil || len(got) != 2 || got[0].Currency != "KWD" || got[0].Cents != 0 || got[1].Cents != 490 || got[1].Kind != "transfer" {
+		t.Fatalf("rows: %+v, %v", got, err)
+	}
+}

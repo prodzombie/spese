@@ -114,16 +114,17 @@ func (c *Client) Transactions(ctx context.Context, month time.Time) ([]finance.T
 			if j.ID == "" || j.Type == "" || j.Date.IsZero() || j.Currency == "" {
 				return nil, fmt.Errorf("firefly: incomplete journal")
 			}
-			if seen[j.ID] {
+			date := j.Date.In(c.location)
+			if date.Year() != month.Year() || date.Month() != month.Month() || seen[j.ID] {
 				continue
 			}
 			seen[j.ID] = true
-			value, err := cents(j.Amount)
+			value, err := euroAmount(j.Currency, j.Amount)
 			if err != nil {
 				return nil, fmt.Errorf("transaction: %w", err)
 			}
 			rows = append(rows, finance.Transaction{
-				ID: j.ID, GroupID: g.ID, Kind: j.Type, Date: j.Date.In(c.location).Format(time.DateOnly),
+				ID: j.ID, GroupID: g.ID, Kind: j.Type, Date: date.Format(time.DateOnly),
 				SourceID: j.SourceID, Source: j.Source, DestinationID: j.DestinationID, Destination: j.Destination,
 				CategoryID: j.CategoryID, Description: j.Description, Currency: j.Currency, Cents: value,
 			})
