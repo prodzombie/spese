@@ -1,8 +1,9 @@
+export GOPRIVATE ?= github.com/prodzombie/shored
 APP_NAME := spese
 PKG := ./...
 BIN := bin/$(APP_NAME)
 
-.PHONY: all help setup tidy fmt vet lint test test-go test-frontend test-e2e frontend-install frontend-build build run run-demo run-e2e clean dev nix-build nix-docker
+.PHONY: all help setup tidy fmt vet lint test test-go test-frontend test-e2e frontend-install frontend-build build linux run run-demo run-e2e clean dev nix-build nix-docker
 
 all: help
 
@@ -18,6 +19,7 @@ help: ## Show this help message
 	@echo ""
 	@echo "Build:"
 	@echo "  build          Build main application (bin/spese)"
+	@echo "  linux          Build bin/spese-linux with the current embedded UI"
 	@echo "  frontend-build Build the embedded React SPA"
 	@echo "  clean          Remove build artifacts"
 	@echo ""
@@ -79,6 +81,10 @@ frontend-build:
 build: frontend-build
 	mkdir -p bin
 	go build -ldflags='-s -w' -o $(BIN) ./cmd/spese
+
+linux:
+	mkdir -p bin
+	CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-s -w' -o bin/spese-linux ./cmd/spese
 
 run:
 	go run ./cmd/spese
