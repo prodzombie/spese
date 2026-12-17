@@ -3,6 +3,7 @@ import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, ChevronLeft, ChevronRi
 import { type ReactNode, useRef } from "react"
 import { Link, NavLink, useSearchParams } from "react-router"
 
+import { Skeleton } from "@/components/ui/skeleton"
 import { todayInRome } from "@/lib/format"
 
 import { monthName } from "./format"
@@ -75,7 +76,7 @@ export function Frame<T>({ view, children }: Props<T>) {
     refetchOnWindowFocus: true,
     refetchInterval: 60_000,
   })
-  const meta = query.data?.meta
+  const meta = query.isError ? undefined : query.data?.meta
   const current = (meta?.today ?? todayInRome()).slice(0, 7)
   const month = meta?.asOf.slice(0, 7) ?? current
   function select(value: string) {
@@ -115,7 +116,17 @@ export function Frame<T>({ view, children }: Props<T>) {
         </header>
         {meta?.stale && <p className="notice" role="status">Dati non aggiornati. È visibile l’ultima lettura disponibile.</p>}
         {meta?.excludedCurrencies?.length ? <p className="notice">Sono esclusi dai totali in euro i dati in {meta.excludedCurrencies.join(", ")}.</p> : null}
-        {query.data && children(query.data)}
+        {query.isPending ? (
+          <div className="space-y-5" aria-label="Caricamento dati" role="status">
+            <Skeleton className="h-52" /><Skeleton className="h-80" />
+          </div>
+        ) : query.isError ? (
+          <section className="panel error" role="alert">
+            <h2>Firefly non disponibile</h2>
+            <p>Non ci sono dati aggiornati da mostrare.</p>
+            <button type="button" className="action" onClick={refresh}>Riprova</button>
+          </section>
+        ) : children(query.data)}
       </main>
     </div>
   )
