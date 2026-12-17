@@ -29,7 +29,7 @@ type cache[T any] struct {
 }
 
 func newCache[T any](clock shored.Clock) *cache[T] {
-	return &cache[T]{entries: shored.New[snapshot[T]](shored.WithClock(clock)), now: clock.Now}
+	return &cache[T]{entries: shored.New[snapshot[T]](shored.WithClock(clock), shored.WithCapacity(64)), now: clock.Now}
 }
 
 func (c *cache[T]) read(ctx context.Context, key string, p policy, load func(context.Context) (T, error)) (snapshot[T], error) {

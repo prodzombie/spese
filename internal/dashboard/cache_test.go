@@ -172,3 +172,22 @@ func TestRefreshBeforeExpiry(t *testing.T) {
 		t.Error("expected background refresh")
 	}
 }
+
+func TestCapacity(t *testing.T) {
+	c := newCache[int](fakeclock.New(time.Now()))
+	ctx := t.Context()
+	for i := range 70 {
+		if _, err := c.read(ctx, time.Date(2019, time.Month(i+1), 1, 0, 0, 0, 0, time.UTC).Format("2006-01"), historical, func(context.Context) (int, error) { return i, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var count int
+	for i := range 70 {
+		if _, ok, _ := c.entries.Get(ctx, time.Date(2019, time.Month(i+1), 1, 0, 0, 0, 0, time.UTC).Format("2006-01")); ok {
+			count++
+		}
+	}
+	if count != 64 {
+		t.Errorf("%d resident months, want 64", count)
+	}
+}
