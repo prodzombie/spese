@@ -159,3 +159,17 @@ func (c *Client) Accounts(ctx context.Context, date time.Time) ([]finance.Accoun
 	}
 	return accounts, nil
 }
+
+func (c *Client) Categories(ctx context.Context) (map[string]string, error) {
+	items, err := readAll[struct {
+		Name string `json:"name"`
+	}](ctx, c, "categories", url.Values{})
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]string, len(items))
+	for _, item := range items {
+		names[item.ID] = item.Attributes.Name
+	}
+	return names, nil
+}

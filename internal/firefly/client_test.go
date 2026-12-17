@@ -135,3 +135,16 @@ func TestAccountBalances(t *testing.T) {
 		t.Fatalf("accounts: %+v, %v", got, err)
 	}
 }
+
+func TestCategories(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/firefly/api/v1/categories" {
+			t.Errorf("url %s", r.URL)
+		}
+		fmt.Fprint(w, `{"data":[{"id":"13","attributes":{"name":"Treno"}},{"id":"14","attributes":{"name":"Treno"}}],"meta":{"pagination":{"current_page":1,"total_pages":1}}}`)
+	})
+	got, err := c.Categories(t.Context())
+	if err != nil || len(got) != 2 || got["13"] != "Treno" || got["14"] != "Treno" {
+		t.Fatalf("categories: %+v, %v", got, err)
+	}
+}
