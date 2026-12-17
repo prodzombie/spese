@@ -1,6 +1,37 @@
 package finance
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
+
+func TestOutlierThreshold(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		amounts []int64
+		want    int64
+	}{
+		// Q1 = 2000, Q3 = 6001. The first cent above the fence is 12003.
+		{"fractional cent", []int64{80000, 2000, 1000, 900000, 4000, 2000, 6001, 3000}, 12002},
+		{"sparse history", []int64{1000, 2000, 2000, 3000, 4000, 6001, 900000}, math.MaxInt64},
+		{"equal quartiles", []int64{2000, 2000, 2000, 2000, 2000, 2000, 2000, 900000}, 2000},
+		{"beyond int64", []int64{1, 1, 1, 1, 1, 1 << 62, 1 << 62, 1 << 62}, math.MaxInt64},
+	} {
+		history := make([]Month, 3)
+		history[0].Rows = []Transaction{
+			entry("deposit", 300000), entry("transfer", 100000),
+			entry("withdrawal", 0), entry("withdrawal", -1),
+			{Kind: "withdrawal", Currency: "USD", Cents: 500000},
+		}
+		for i, cents := range tc.amounts {
+			m := &history[i%3]
+			m.Rows = append(m.Rows, entry("withdrawal", cents))
+		}
+		if got := outlierThreshold(history); got != tc.want {
+			t.Errorf("%s: threshold = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}
 
 func payment(date string, cents int64, payee string) Transaction {
 	row := spent(date, cents, "")
