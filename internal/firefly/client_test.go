@@ -84,3 +84,21 @@ func TestIncompletePages(t *testing.T) {
 		})
 	}
 }
+
+func TestEndpoint(t *testing.T) {
+	for _, base := range []string{"file:///tmp/ledger", "http://user:password@host/", "/local", "http://server?token=secret", "https://host/#x"} {
+		if _, err := New(base, "token", time.UTC); err == nil {
+			t.Errorf("accepted %q", base)
+		}
+	}
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/redirect" {
+			t.Error("followed redirect")
+			return
+		}
+		http.Redirect(w, r, "/redirect", 302)
+	})
+	if _, err := c.Transactions(t.Context(), time.Now()); err == nil {
+		t.Error("accepted redirect")
+	}
+}

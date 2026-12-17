@@ -21,11 +21,14 @@ type Client struct {
 }
 
 func New(base, token string, location *time.Location) (*Client, error) {
-	_, err := url.ParseRequestURI(base)
-	if err != nil {
-		return nil, err
+	u, err := url.Parse(base)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return nil, fmt.Errorf("invalid FIREFLY_BASE_URL")
 	}
-	return &Client{base: strings.TrimRight(base, "/") + "/api/v1/", token: token, location: location, http: &http.Client{Timeout: 10 * time.Second}}, nil
+	return &Client{
+		base: strings.TrimRight(base, "/") + "/api/v1/", token: token, location: location,
+		http: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+	}, nil
 }
 
 type resource[T any] struct {
