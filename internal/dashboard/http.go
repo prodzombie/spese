@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"cmp"
 	"encoding/json"
 	"maps"
 	"net/http"
@@ -45,9 +46,28 @@ func (d dataset) overview() any {
 	}
 }
 
+func (d dataset) flows() []finance.Flow {
+	flows := make([]finance.Flow, len(d.months))
+	for i, m := range d.months {
+		flows[i] = m.Flow()
+	}
+	return flows
+}
+
+func (d dataset) spending() any {
+	last := d.months[len(d.months)-1]
+	expenses := finance.Transactions([]finance.Month{last}, finance.Filter{Kind: "withdrawal"})
+	slices.SortStableFunc(expenses, func(a, b finance.Transaction) int { return cmp.Compare(b.Cents, a.Cents) })
+	return map[string]any{
+		"flows": d.flows(), "forecast": finance.Forecast(d.months), "daily": finance.Daily(d.months),
+		"categories": finance.Categories(d.months, d.categories), "merchants": last.Merchants(),
+		"largest": expenses[:min(5, len(expenses))],
+	}
+}
+
 func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/dashboard/overview", func(w http.ResponseWriter, req *http.Request) {
+	mux.HandleFunc("GET /api/v1/dashboard/{view}", func(w http.ResponseWriter, req *http.Request) {
 		q := req.URL.Query()
 		today := r.transactions.now().In(loc)
 		end := today
@@ -59,7 +79,19 @@ func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 			}
 			end = m.AddDate(0, 1, -1)
 		}
-		d, err := r.read(req.Context(), end, 4, true, q.Get("refresh") == "1")
+		var render func(dataset) any
+		var months int
+		var balances bool
+		switch req.PathValue("view") {
+		case "overview":
+			months, balances, render = 4, true, dataset.overview
+		case "spending":
+			months, render = 12, dataset.spending
+		default:
+			http.NotFound(w, req)
+			return
+		}
+		d, err := r.read(req.Context(), end, months, balances, q.Get("refresh") == "1")
 		if err != nil {
 			http.Error(w, "Firefly non disponibile", 503)
 			return
@@ -70,7 +102,7 @@ func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(map[string]any{"meta": meta, "data": d.overview()})
+		_ = json.NewEncoder(w).Encode(map[string]any{"meta": meta, "data": render(d)})
 	})
 	return mux
 }

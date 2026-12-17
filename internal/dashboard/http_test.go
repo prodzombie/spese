@@ -90,3 +90,22 @@ func TestOverview(t *testing.T) {
 		t.Error("expected refresh of the four displayed months")
 	}
 }
+
+func TestSpending(t *testing.T) {
+	h := testAPI(t, new(sampleSource))
+	var result struct {
+		Data struct {
+			Flows      []finance.Flow
+			Categories []finance.Category
+			Daily      []finance.Point
+			Merchants  []finance.Total
+			Largest    []finance.Transaction
+			Forecast   *finance.Estimate
+		}
+	}
+	fetch(t, h, "spending?month=2025-11", &result)
+	d := result.Data
+	if len(d.Flows) != 12 || d.Flows[0].Month != "2024-12" || d.Flows[11].ExpenseCents != 4700 || len(d.Categories[0].History) != 12 || d.Merchants[0].ID != "b" || len(d.Daily) != 30 || d.Largest[0].GroupID != "8" || d.Forecast.TypicalCents != 4700 {
+		t.Errorf("spending: %+v", d)
+	}
+}
