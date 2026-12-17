@@ -1,0 +1,13 @@
+import { formatCents } from "@/lib/format"
+
+export function signed(value: number) {
+  return (value > 0 ? "+" : "") + formatCents(value)
+}
+
+export function monthName(month: string, short = false) {
+  const date = new Date(month.slice(0, 7) + "-01T12:00:00Z")
+  const text = date.toLocaleDateString("it-IT", {
+    timeZone: "UTC", month: short ? "short" : "long", year: short ? undefined : "numeric",
+  })
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
