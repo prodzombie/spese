@@ -144,3 +144,30 @@ func TestShutdown(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkRead(b *testing.B) {
+	for _, tc := range []struct {
+		name    string
+		refresh bool
+	}{{"cold", true}, {"warm", false}} {
+		b.Run(tc.name, func(b *testing.B) {
+			s := new(stubSource)
+			reader := New(s, nil)
+			defer reader.Close()
+			now := time.Now()
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := reader.read(b.Context(), now, 1, true, tc.refresh); err != nil {
+					b.Fatal(err)
+				}
+			}
+			want := int32(1)
+			if tc.refresh {
+				want = int32(b.N)
+			}
+			if s.transactions.Load() != want {
+				b.Fatalf("calls=%d, want %d", s.transactions.Load(), want)
+			}
+		})
+	}
+}

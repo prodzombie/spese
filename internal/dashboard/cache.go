@@ -39,10 +39,13 @@ func newCache[T any](clock shored.Clock) *cache[T] {
 		Hit: report("hit"), Miss: report("miss"), LoadSuccess: report("loaded"), LoadError: failed,
 		BackgroundLoadSuccess: report("background loaded"), BackgroundLoadError: failed, StaleIfError: report("stale"),
 	}
-	return &cache[T]{
-		entries: shored.New[snapshot[T]](shored.WithClock(clock), shored.WithCapacity(64), shored.WithSyncEvents(), shored.WithEvents(events)),
-		now:     clock.Now,
+	opts := []shored.Option{shored.WithCapacity(64), shored.WithSyncEvents(), shored.WithEvents(events)}
+	now := time.Now
+	if clock != nil {
+		opts = append(opts, shored.WithClock(clock))
+		now = clock.Now
 	}
+	return &cache[T]{entries: shored.New[snapshot[T]](opts...), now: now}
 }
 
 func (c *cache[T]) read(ctx context.Context, key string, p policy, load func(context.Context) (T, error)) (snapshot[T], error) {
