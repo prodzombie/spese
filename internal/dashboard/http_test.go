@@ -173,3 +173,21 @@ func TestBadInput(t *testing.T) {
 		t.Error("contacted Firefly")
 	}
 }
+
+type unavailable struct{ stubSource }
+
+func (*unavailable) Categories(context.Context) (map[string]string, error) {
+	return nil, context.DeadlineExceeded
+}
+func TestUnavailable(t *testing.T) {
+	h := testAPI(t, new(unavailable))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/dashboard/overview", nil))
+	var body struct {
+		Message string
+		Data    any
+	}
+	if w.Code != 503 || w.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(w.Body.Bytes(), &body) != nil || body.Message != "Firefly non disponibile" || body.Data != nil {
+		t.Errorf("%d: %s", w.Code, w.Body.String())
+	}
+}

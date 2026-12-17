@@ -127,7 +127,7 @@ func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 		}
 		d, err := r.read(req.Context(), end, months, balances, q.Get("refresh") == "1")
 		if err != nil {
-			http.Error(w, "Firefly non disponibile", 503)
+			fail(503, "Firefly non disponibile")
 			return
 		}
 		meta := metadata{
