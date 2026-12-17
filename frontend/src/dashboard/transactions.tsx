@@ -55,6 +55,10 @@ function Filters({ data, asOf, today }: Omit<Props, "fireflyUrl">) {
   function remove(key: string) {
     const next = new URLSearchParams(query)
     next.delete(key)
+    if (key === "from") {
+      next.delete("to")
+      next.set("month", month)
+    }
     next.delete("page")
     set(next)
   }
@@ -107,7 +111,7 @@ function Filters({ data, asOf, today }: Omit<Props, "fireflyUrl">) {
         </SheetContent>
       </Sheet>
       <div className="applied">
-        {query.has("from") && <button onClick={() => set({ month })}>{query.get("from")} – {asOf}<X size={14} /></button>}
+        {query.has("from") && <button onClick={() => remove("from")}>{query.get("from")} – {asOf}<X size={14} /></button>}
         {choices.map(([key,, options]) => {
           const id = query.get(key)
           return id && <button key={key} onClick={() => remove(key)}>{options[id] ?? id}<X size={14} /></button>

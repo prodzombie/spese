@@ -38,3 +38,12 @@ it("opens a journal, then applies filters via a bottom sheet without losing the 
   expect(screen.getByRole("status")).toHaveTextContent("q=pranzo")
   expect(screen.getByRole("status")).toHaveTextContent("category=8")
 })
+
+it("clears only the date range and pagination", async () => {
+  render(<MemoryRouter initialEntries={["/movimenti?from=2026-02-01&to=2026-03-17&account=a&q=bar&page=2"]}>
+    <Transactions data={data} asOf="2026-03-17" today="2026-03-17" fireflyUrl="" />
+    <Location />
+  </MemoryRouter>)
+  await userEvent.click(screen.getByRole("button", { name: /2026-02-01/ }))
+  expect(screen.getByRole("status")).toHaveTextContent("?account=a&q=bar&month=2026-03")
+})
