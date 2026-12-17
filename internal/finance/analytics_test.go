@@ -84,3 +84,18 @@ func TestLeapDay(t *testing.T) {
 		t.Errorf("February 29: %+v", e)
 	}
 }
+
+func TestDailySpending(t *testing.T) {
+	months := sampleMonths()
+	got := Daily(months)
+	if len(got) != 31 || got[16].Day != 17 || *got[16].SpentCents != 138000 || *got[16].TypicalCents != 110000 || got[17].SpentCents != nil || *got[14].TypicalCents != 110000 || *got[30].TypicalCents != 165000 {
+		t.Fatalf("curve: %+v", got)
+	}
+	if p := Daily(months[3:])[0]; p.TypicalCents != nil || p.SpentCents == nil || *p.SpentCents != 0 {
+		t.Errorf("first day: %+v", p)
+	}
+	months[3] = period(2024, 2, 29, entry("withdrawal", 100))
+	if curve := Daily(months); len(curve) != 29 || *curve[28].TypicalCents != 165000 {
+		t.Errorf("February: %+v", curve)
+	}
+}

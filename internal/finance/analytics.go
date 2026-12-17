@@ -97,3 +97,51 @@ func Forecast(months []Month) *Estimate {
 	e.MarginCents = today.Flow().SavingsCents - e.RemainingCents
 	return &e
 }
+
+type Point struct {
+	Day          int    `json:"day"`
+	SpentCents   *int64 `json:"spentCents"`
+	TypicalCents *int64 `json:"typicalCents"`
+}
+
+func cumulative(m Month) [32]int64 {
+	var sums [32]int64
+	for _, row := range m.Rows {
+		if row.expense() {
+			sums[row.day()] += row.Cents
+		}
+	}
+	for i := 1; i < len(sums); i++ {
+		sums[i] += sums[i-1]
+	}
+	return sums
+}
+
+func Daily(months []Month) []Point {
+	m := months[len(months)-1]
+	days := m.Through.AddDate(0, 1, -m.Through.Day()).Day()
+	points := make([]Point, days)
+	actual := cumulative(m)
+	compare := Forecast(months) != nil
+	var past [3][32]int64
+	if compare {
+		for i, month := range months[len(months)-4 : len(months)-1] {
+			past[i] = cumulative(month)
+		}
+	}
+	for i := range points {
+		day := i + 1
+		points[i].Day = day
+		if day <= m.Through.Day() {
+			points[i].SpentCents = &actual[day]
+		}
+		if compare {
+			if day == days {
+				day = 31
+			}
+			typical := median([3]int64{past[0][day], past[1][day], past[2][day]})
+			points[i].TypicalCents = &typical
+		}
+	}
+	return points
+}
