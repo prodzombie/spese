@@ -76,13 +76,19 @@ func (d dataset) spending() any {
 func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/dashboard/{view}", func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		fail := func(status int, message string) {
+			w.WriteHeader(status)
+			_ = json.NewEncoder(w).Encode(map[string]string{"message": message})
+		}
 		q := req.URL.Query()
 		today := r.transactions.now().In(loc)
 		end := today
 		if raw := q.Get("month"); raw != "" && raw != today.Format("2006-01") {
 			m, err := time.ParseInLocation("2006-01", raw, loc)
-			if err != nil {
-				http.Error(w, "Mese non valido", 400)
+			if err != nil || m.After(today) || m.Year() < 2 {
+				fail(400, "Mese non valido")
 				return
 			}
 			end = m.AddDate(0, 1, -1)
@@ -96,8 +102,8 @@ func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 		case "transactions":
 			var ok bool
 			end, months, ok = transactionRange(q, end)
-			if !ok {
-				http.Error(w, "Intervallo non valido", 400)
+			if !ok || end.After(today) || end.Year() < 2 {
+				fail(400, "Controlla i filtri. Seleziona un massimo di 12 mesi fino a oggi.")
 				return
 			}
 			render = func(d dataset) any { return d.transactions(q) }
@@ -108,6 +114,10 @@ func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 				months = 4
 			case "6":
 				months = 7
+			case "", "12":
+			default:
+				fail(400, "Scegli 3, 6 o 12 mesi.")
+				return
 			}
 		case "spending":
 			months, render = 12, dataset.spending
@@ -124,8 +134,7 @@ func (r *Reader) Handler(loc *time.Location, base string) http.Handler {
 			AsOf: end.Format(time.DateOnly), Today: today.Format(time.DateOnly), UpdatedAt: d.updatedAt, Stale: d.stale,
 			FireflyURL: base, ExcludedCurrencies: d.excludedCurrencies(),
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
+
 		_ = json.NewEncoder(w).Encode(map[string]any{"meta": meta, "data": render(d)})
 	})
 	return mux

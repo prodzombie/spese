@@ -9,6 +9,17 @@ import (
 )
 
 func transactionRange(q url.Values, end time.Time) (time.Time, int, bool) {
+	switch q.Get("kind") {
+	case "", "cashflow", "withdrawal", "transfer", "deposit":
+	default:
+		return end, 0, false
+	}
+	if raw := q.Get("page"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			return end, 0, false
+		}
+	}
 	var err error
 	if raw := q.Get("to"); raw != "" {
 		end, err = time.ParseInLocation(time.DateOnly, raw, end.Location())

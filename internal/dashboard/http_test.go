@@ -157,3 +157,19 @@ func TestTransactions(t *testing.T) {
 		t.Errorf("single journal: %+v", result.Data)
 	}
 }
+
+func TestBadInput(t *testing.T) {
+	s := new(sampleSource)
+	h := testAPI(t, s)
+	for _, path := range []string{"overview?month=2026-02", "spending?month=2025-13", "wealth?months=8", "transactions?from=2024-01-01", "transactions?to=2026-01-18", "transactions?from=2025-12-11&to=2025-12-01", "transactions?kind=void", "transactions?page=zero", "transactions?page=-2"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/dashboard/"+path, nil))
+		var body struct{ Message string }
+		if w.Code != 400 || w.Header().Get("Content-Type") != "application/json" || json.Unmarshal(w.Body.Bytes(), &body) != nil || body.Message == "" {
+			t.Errorf("%s: %d / %s", path, w.Code, w.Header().Get("Content-Type"))
+		}
+	}
+	if s.transactions.Load() != 0 {
+		t.Error("contacted Firefly")
+	}
+}
