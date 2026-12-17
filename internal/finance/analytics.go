@@ -145,3 +145,31 @@ func Daily(months []Month) []Point {
 	}
 	return points
 }
+
+type Balance struct {
+	AsOf             string    `json:"asOf"`
+	AssetsCents      int64     `json:"assetsCents"`
+	LiabilitiesCents int64     `json:"liabilitiesCents"`
+	NetCents         int64     `json:"netCents"`
+	Accounts         []Account `json:"accounts"`
+}
+
+func (m Month) Balance() *Balance {
+	b := Balance{AsOf: m.Through.Format("2006-01-02")}
+	for _, a := range m.Accounts {
+		if a.Currency != "EUR" {
+			continue
+		}
+		b.Accounts = append(b.Accounts, a)
+		if a.Liability {
+			b.LiabilitiesCents += a.Cents
+		} else {
+			b.AssetsCents += a.Cents
+		}
+	}
+	if len(b.Accounts) == 0 {
+		return nil
+	}
+	b.NetCents = b.AssetsCents + b.LiabilitiesCents
+	return &b
+}

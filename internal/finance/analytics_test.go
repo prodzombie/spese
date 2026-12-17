@@ -140,3 +140,26 @@ func TestMerchants(t *testing.T) {
 		t.Fatalf("merchants: %+v", got)
 	}
 }
+
+func TestNetWorth(t *testing.T) {
+	m := period(2026, 1, 31, entry("transfer", 100000))
+	m.Accounts = []Account{
+		{ID: "a", Name: "Banca", Currency: "EUR", Cents: 230000},
+		{ID: "b", Name: "Mutuo", Currency: "EUR", Cents: -140000, Liability: true},
+		{ID: "c", Name: "Contanti", Currency: "EUR", Cents: 5000},
+		{ID: "d", Name: "Estero", Currency: "GBP", Cents: 4000},
+	}
+	v := m.Balance()
+	if v == nil || v.AsOf != "2026-01-31" || v.AssetsCents != 235000 || v.LiabilitiesCents != -140000 || v.NetCents != 95000 || len(v.Accounts) != 3 || v.Accounts[1].ID != "b" {
+		t.Fatalf("balance: %+v", v)
+	}
+	m.Accounts[0].Cents -= 100000
+	m.Accounts[2].Cents += 100000
+	if m.Balance().NetCents != 95000 {
+		t.Error("transfer changed net worth")
+	}
+	m.Accounts = m.Accounts[3:]
+	if m.Balance() != nil {
+		t.Error("no euro balance should not display zero")
+	}
+}
