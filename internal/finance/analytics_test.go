@@ -127,3 +127,16 @@ func TestCategoryComparison(t *testing.T) {
 		t.Errorf("missing history: %+v", c)
 	}
 }
+
+func TestMerchants(t *testing.T) {
+	m := Month{Rows: []Transaction{
+		{DestinationID: "3", Destination: "Conad", Kind: "withdrawal", Currency: "EUR", Cents: 4000},
+		{DestinationID: "4", Destination: "Coop", Kind: "withdrawal", Currency: "EUR", Cents: 3000},
+		{DestinationID: "4", Destination: "Coop", Kind: "withdrawal", Currency: "EUR", Cents: 2500},
+		entry("deposit", 1200), entry("transfer", 5000),
+	}}
+	got := m.Merchants()
+	if len(got) != 2 || got[0] != (Total{ID: "4", Name: "Coop", Cents: 5500, Count: 2}) || got[1].Name != "Conad" {
+		t.Fatalf("merchants: %+v", got)
+	}
+}

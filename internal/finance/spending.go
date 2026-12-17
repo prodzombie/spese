@@ -2,6 +2,7 @@ package finance
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 )
 
@@ -78,4 +79,19 @@ func Categories(months []Month, names map[string]string) []Category {
 	}
 	slices.SortFunc(result, func(a, b Category) int { return byAmount(a.Total, b.Total) })
 	return result
+}
+
+func (m Month) Merchants() []Total {
+	totals := map[string]Total{}
+	for _, r := range m.Rows {
+		if !r.expense() {
+			continue
+		}
+		v := totals[r.DestinationID]
+		v.ID, v.Name = r.DestinationID, r.Destination
+		v.Cents += r.Cents
+		v.Count++
+		totals[v.ID] = v
+	}
+	return slices.SortedFunc(maps.Values(totals), byAmount)
 }
